@@ -16,7 +16,7 @@ faqs:
   - question: 'Workflow này dùng AI nào và tốn bao nhiêu tiền mỗi tháng?'
     answer: 'Workflow mẫu dùng node OpenAI Chat Model nhưng đổi sang Gemini, Claude hoặc mô hình local đều được. Với một báo cáo mỗi ngày, khoảng 30 lần chạy/tháng và prompt ~1.500 token, chi phí thường dưới 0,30 USD/tháng ở mô hình tầm trung.'
   - question: 'Tôi không dùng Google Sheets mà dùng Excel trên máy thì sao?'
-    answer: 'Có hai cách. Cách 1: lưu file Excel lên OneDrive và dùng node Microsoft Excel 365. Cách 2: giữ Excel gốc, xuất CSV tự động bằng một script nhỏ rồi để n8n đọc file CSV qua node Read/Write Files from Disk hoặc FTP/SFTP.'
+    answer: 'Có hai cách. Cách 1: lưu file Excel lên OneDrive và dùng node Microsoft Excel 365. Cách 2: giữ Excel gốc, xuất CSV tự động bằng một script nhỏ rồi để n8n đọc file CSV qua node Read Binary File hoặc FTP/SFTP.'
   - question: 'Làm sao tránh AI bịa số liệu trong nhận xét?'
     answer: 'Không cho AI tự tính toán. Hãy tính sẵn doanh thu, phần trăm thay đổi, top 3 sản phẩm bằng node Code, sau đó chỉ đưa các con số đã tính vào prompt và yêu cầu AI diễn giải. Cách này loại bỏ gần như toàn bộ lỗi số học.'
   - question: 'Workflow có chạy được khi máy tính tắt không?'

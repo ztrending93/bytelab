@@ -55,7 +55,7 @@ export const categories: CategoryMeta[] = [
     label: 'Make',
     short: 'Kịch bản no-code',
     description:
-      'So sánh, tối ưu và debug kịch bản Make (Integromat): cách tiết kiệm credit (operations) và xử lý lỗi thực tế.',
+      'So sánh, tối ưu và debug kịch bản Make (Integromat): cách tiết kiệm operations và xử lý lỗi thực tế.',
     icon: 'flow',
   },
   {
