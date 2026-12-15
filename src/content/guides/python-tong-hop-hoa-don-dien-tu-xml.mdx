@@ -1,0 +1,170 @@
+---
+title: 'Cách dùng Python tổng hợp hàng loạt hóa đơn điện tử XML ra Excel'
+description: 'Script Python đọc cả thư mục hóa đơn điện tử XML (kể cả file ZIP), xuất bảng tổng hợp CSV mở bằng Excel, tự phát hiện hóa đơn trùng và tổng tiền lệch. Chạy trên máy, không gửi dữ liệu ra ngoài.'
+quickAnswer: 'Dùng script Python đọc từng file XML hóa đơn, lấy các thẻ KHHDon, SHDon, NLap, MST người bán, người mua và TgTTTBSo, rồi ghi ra CSV mở bằng Excel. Script kèm bài chỉ dùng thư viện chuẩn, đọc cả file ZIP, bỏ hóa đơn trùng và báo tiền lệch. Thử trên 5.000 hóa đơn mẫu mất dưới 1 giây.'
+category: 'Python'
+publishedDate: 2026-12-15
+updatedDate: 2026-12-15
+featured: false
+difficulty: 'Cơ bản'
+tags: ['python', 'hoa-don-dien-tu', 'xml', 'ke-toan', 'excel']
+downloadUrl: '/downloads/tong-hop-hoa-don-xml.py'
+downloadLabel: 'tong-hop-hoa-don-xml.py'
+fileType: 'py'
+faqs:
+  - question: 'Script có gửi hóa đơn của tôi lên Internet không?'
+    answer: 'Không. Script chỉ đọc file trên máy bằng thư viện chuẩn của Python (xml.etree, csv, zipfile) và không có dòng code nào mở kết nối mạng. Bạn có thể mở file .py bằng Notepad để tự kiểm tra trước khi chạy.'
+  - question: 'Script có thay được việc tra cứu hóa đơn trên cổng của cơ quan thuế không?'
+    answer: 'Không. Script không kiểm tra chữ ký số và không biết hóa đơn đã bị hủy, thay thế hay điều chỉnh. Nó chỉ gom số liệu và bắt lỗi nội bộ trong từng file. Trước khi kê khai, vẫn cần tra cứu tình trạng hóa đơn trên hoadondientu.gdt.gov.vn.'
+  - question: 'Mở file CSV bằng Excel bị lỗi font tiếng Việt hoặc dồn hết vào một cột thì làm sao?'
+    answer: 'Lỗi font hiếm gặp vì script ghi UTF-8 có BOM. Nếu mọi dữ liệu nằm trong cột A, máy bạn đang dùng dấu chấm phẩy làm ký tự ngăn cột. Chạy lại với tham số --sep ";" là Excel tách cột đúng.'
+  - question: 'Hóa đơn của nhà cung cấp X không đọc được thì sao?'
+    answer: 'Xem file canh-bao.csv. Nếu báo "không có thẻ HDon/DLHDon", file đó không phải hóa đơn (thường là thông báo hoặc biên bản). Nếu báo thiếu thẻ, mở file XML xem tên thẻ thực tế và sửa hàm read_invoice; mỗi trường chỉ là một dòng text(...).'
+---
+
+## Bài toán: cuối tháng có 300 file XML và một bảng Excel trống
+
+Hóa đơn điện tử ở Việt Nam là file XML. Người bán gửi qua email, nhà cung cấp hóa đơn cho tải trên trang tra cứu, và cổng [hoadondientu.gdt.gov.vn](https://hoadondientu.gdt.gov.vn) cũng cho tải từng hóa đơn. Cuối tháng, kế toán thường phải mở từng file rồi gõ lại số hóa đơn, MST, tiền trước thuế, tiền thuế vào Excel để đối chiếu.
+
+Việc này dễ sai ở ba chỗ:
+
+1. **Tải trùng**: cùng một hóa đơn nằm ở cả email lẫn thư mục tải về, nên bị cộng hai lần.
+2. **Gõ nhầm số**: nhầm một chữ số ở cột tiền thuế là lệch tờ khai.
+3. **File lỗi bị bỏ sót**: file tải dở hoặc file "thông báo" lẫn vào thư mục hóa đơn.
+
+Script đi kèm bài này làm thay phần gõ lại và báo cả ba lỗi trên. Nó chỉ dùng thư viện chuẩn của Python, nên không cần cài thêm gì.
+
+## Cấu trúc một file XML hóa đơn
+
+Thẻ trong XML hóa đơn là chữ viết tắt tiếng Việt: ghép chữ cái đầu của mỗi từ, giữ nguyên từ cuối. Ví dụ "Dữ liệu hóa đơn" thành `DLHDon`. Bộ thẻ này có từ thời Thông tư 78/2021 và [Quyết định 1450/QĐ-TCT](https://thuvienphapluat.vn/van-ban/thue-phi-le-phi/quyet-dinh-1450-qd-tct-2021-thanh-phan-chua-du-lieu-nghiep-vu-hoa-don-dien-tu-490526.aspx). Phần script dùng tới trông như sau:
+
+```xml title="Khung XML hóa đơn (rút gọn)"
+<HDon>
+  <DLHDon>
+    <TTChung>              <!-- thông tin chung -->
+      <KHMSHDon>1</KHMSHDon>   <!-- ký hiệu mẫu số -->
+      <KHHDon>C26TAA</KHHDon>  <!-- ký hiệu hóa đơn -->
+      <SHDon>101</SHDon>       <!-- số hóa đơn -->
+      <NLap>2026-11-03</NLap>  <!-- ngày lập -->
+      <DVTTe>VND</DVTTe>       <!-- đơn vị tiền tệ -->
+    </TTChung>
+    <NDHDon>               <!-- nội dung hóa đơn -->
+      <NBan><Ten>…</Ten><MST>…</MST></NBan>   <!-- người bán -->
+      <NMua><Ten>…</Ten><MST>…</MST></NMua>   <!-- người mua -->
+      <DSHHDVu><HHDVu>…</HHDVu></DSHHDVu>     <!-- các dòng hàng -->
+      <TToan>                                  <!-- thanh toán -->
+        <TgTCThue>3500000</TgTCThue>   <!-- tổng tiền chưa thuế -->
+        <TgTThue>280000</TgTThue>      <!-- tổng tiền thuế -->
+        <TgTTTBSo>3780000</TgTTTBSo>   <!-- tổng thanh toán bằng số -->
+      </TToan>
+    </NDHDon>
+  </DLHDon>
+  <MCCQT>…</MCCQT>         <!-- mã của cơ quan thuế, nếu có -->
+</HDon>
+```
+
+Từ 1/7/2026, [Nghị định 254/2026/NĐ-CP](https://www.ey.com/vi_vn/technical/tax/tax-and-law-updates/nghi-dinh-254-2026-nd-cp-ve-hoa-don-dien-tu-va-chung-tu-dien-tu) thay Nghị định 123/2020, và định dạng chi tiết chuyển sang [Thông tư 91/2026/TT-BTC](https://www.pwc.com/vn/vn/publications/news-brief/260720-circular-91-on-einvoice-edocuments.html). Chuẩn XML truyền nhận mới nhất được [MISA dẫn](https://helpact.misa.vn/kb/huong-dan-cach-quan-ly-cac-loai-hang-hoa-dac-trung-theo-chuan-xml-ve-truyen-nhan-du-lieu-hddt/) là Quyết định 1233/QĐ-CT ngày 27/8/2026. Các thẻ chính ở trên vẫn được dùng, nhưng mỗi nhà cung cấp có thể thêm thẻ riêng. Vì vậy script tìm thẻ theo tên, bỏ qua namespace, và chỉ báo thiếu chứ không dừng khi gặp file lạ.
+
+## Bước 1 — Tải script và chạy thử với dữ liệu mẫu
+
+Cần Python 3.10 trở lên. Trên Windows, cài từ [python.org](https://www.python.org/downloads/) và tick ô "Add python.exe to PATH".
+
+Tải file ở nút tải về đầu bài, đặt vào một thư mục, rồi mở Terminal (hoặc PowerShell) tại thư mục đó:
+
+```bash title="Tạo dữ liệu mẫu và chạy thử"
+python tong-hop-hoa-don-xml.py --tao-mau ./hoa-don-mau
+python tong-hop-hoa-don-xml.py ./hoa-don-mau --mst-cua-toi 0109999999
+```
+
+Lệnh đầu tạo 5 file mẫu: 3 hóa đơn, 1 bản tải trùng và 1 file hỏng. Lệnh thứ hai in ra:
+
+```text title="Kết quả trên dữ liệu mẫu"
+Đã đọc 4 hóa đơn: CANH_BAO 1, OK 2, TRUNG 1
+File không đọc được hoặc bỏ qua: 1 (xem canh-bao.csv)
+  [VND] trước thuế 5,600,000 | thuế 448,000 | thanh toán 6,053,000
+
+Top 5 người bán theo tổng thanh toán:
+  0100000001     Công ty Mẫu A                               2 HĐ           4,541,000
+  0100000002     Công ty Mẫu B                               1 HĐ           1,512,000
+
+Đã ghi hoa-don.csv, chi-tiet.csv, canh-bao.csv vào ket-qua-hoa-don/
+```
+
+Đây là kết quả thật khi chạy script. Tổng thanh toán 6.053.000 đồng gồm 3.780.000 + 1.512.000 + 761.000 đồng của 3 hóa đơn; bản trùng không được cộng.
+
+## Bước 2 — Chạy trên hóa đơn thật
+
+Gom các file `.xml` (hoặc `.zip` tải về chứa XML) vào một thư mục, có thể chia thư mục con theo nhà cung cấp. Script tự quét cả thư mục con.
+
+```bash title="Tổng hợp hóa đơn đầu vào tháng 11"
+python tong-hop-hoa-don-xml.py ./hoa-don-thang-11 \
+  --mst-cua-toi 0101234567 \
+  --tu 2026-11-01 --den 2026-11-30 \
+  --out ./ket-qua-thang-11
+```
+
+Các tham số:
+
+| Tham số | Tác dụng |
+| --- | --- |
+| `--mst-cua-toi` | MST công ty bạn. Cột `chieu` sẽ ghi "Mua vào" hoặc "Bán ra"; hóa đơn không có MST này bị cảnh báo. |
+| `--tu`, `--den` | Chỉ lấy hóa đơn có ngày lập trong khoảng, dạng `YYYY-MM-DD`. |
+| `--out` | Thư mục ghi 3 file CSV (mặc định `ket-qua-hoa-don`). |
+| `--sep ";"` | Đổi ký tự ngăn cột nếu Excel trên máy bạn dồn dữ liệu vào một cột. |
+
+Script trả mã thoát `1` khi có ít nhất một file lỗi, nên bạn có thể gắn nó vào một tác vụ định kỳ và nhận biết khi cần xem lại.
+
+## Bước 3 — Đọc 3 file kết quả
+
+- **`hoa-don.csv`**: mỗi hóa đơn một dòng, gồm ngày lập, ký hiệu, số, MST và tên hai bên, tiền trước thuế, tiền thuế, tổng thanh toán, có mã cơ quan thuế hay không, và cột `trang_thai`.
+- **`chi-tiet.csv`**: mỗi dòng hàng một dòng, gồm tên hàng, đơn vị tính, số lượng, đơn giá, thành tiền và thuế suất. Dùng file này để làm PivotTable theo mặt hàng.
+- **`canh-bao.csv`**: mọi vấn đề cần xem lại, mỗi vấn đề một dòng.
+
+Cột `trang_thai` có 4 giá trị:
+
+| Giá trị | Ý nghĩa | Nên làm gì |
+| --- | --- | --- |
+| `OK` | Đủ thông tin, tổng tiền khớp | Dùng được |
+| `CANH_BAO` | Tổng tiền lệch hoặc MST không khớp | Mở hóa đơn gốc đối chiếu |
+| `LOI` | Thiếu ký hiệu, số, ngày lập, MST hoặc tổng tiền | Tải lại hóa đơn |
+| `TRUNG` | Cùng MST bán, mẫu số, ký hiệu và số với hóa đơn đã đọc | Bỏ qua; không cộng vào tổng |
+
+## Script kiểm tra những gì
+
+**Hóa đơn trùng.** Khóa nhận diện là bộ 4: MST người bán, ký hiệu mẫu số, ký hiệu hóa đơn và số hóa đơn (bỏ số 0 ở đầu). Hai file tên khác nhau nhưng cùng bộ 4 này là một hóa đơn. Bản đọc sau bị đánh dấu `TRUNG` và không vào tổng.
+
+**Tổng tiền trong hóa đơn.** Script so ba phép cộng và cho lệch tối đa 1 đồng do làm tròn:
+
+```python title="Đối chiếu tổng tiền (trích hàm read_invoice)"
+expected = tien_truoc_thue + (tien_thue or 0) + (number(text(ttoan, "TgTPhi")) or 0)
+if abs(expected - tong) > TOLERANCE:
+    inv.warn("CANH_BAO", f"trước thuế + thuế = {expected} nhưng tổng thanh toán = {tong}")
+```
+
+1. Tiền trước thuế + tiền thuế (+ phí khác nếu có) phải bằng tổng thanh toán.
+2. Cộng thành tiền các dòng hàng (trừ dòng chiết khấu) phải bằng `TgTCThue`.
+3. Cộng tiền thuế theo từng thuế suất phải bằng `TgTThue`.
+
+Phép thứ hai dựa vào thẻ `TChat` (tính chất dòng hàng). Quy ước phổ biến là 1 = hàng hóa, dịch vụ; 2 = khuyến mại; 3 = chiết khấu thương mại; 4 = ghi chú. Nhà cung cấp nào dùng khác đi thì script chỉ cảnh báo, không sửa số. Ngay cả khi có cảnh báo, số liệu trong CSV vẫn là số ghi trên hóa đơn.
+
+**File không phải hóa đơn.** File không có thẻ `HDon` hay `DLHDon` được ghi là `BO_QUA`. File XML hỏng ghi là `LOI`, kèm vị trí dòng và cột bị lỗi.
+
+## An toàn khi đọc XML từ nguồn bên ngoài
+
+File XML hóa đơn đến từ email của người khác, nên script xử lý như dữ liệu không tin cậy:
+
+- **Chặn `DOCTYPE` và `ENTITY`.** Hóa đơn thật không dùng hai khai báo này. Chúng là cách phổ biến để tạo XML làm treo máy (kiểu "billion laughs"). Tài liệu Python liệt kê các rủi ro này tại mục [XML vulnerabilities](https://docs.python.org/3/library/xml.html#xml-vulnerabilities).
+- **Giới hạn 20 MB mỗi file**, kể cả file nằm trong ZIP. Một hóa đơn thật chỉ vài chục KB.
+- **Chỉ đọc, không ghi** vào thư mục hóa đơn. Mọi kết quả nằm trong thư mục `--out`.
+- **Không kết nối mạng.** Không có thư viện HTTP nào được import.
+
+## Tốc độ
+
+Chúng tôi tạo 5.000 file hóa đơn mẫu (20 MB, mỗi hóa đơn 2 dòng hàng) và chạy script 3 lần trên máy chủ Linux 4 nhân, Python 3.13. Mỗi lần mất 0,65–0,75 giây và ghi ra 5.000 dòng `hoa-don.csv` cùng 10.000 dòng `chi-tiet.csv`. Hóa đơn thật có nhiều dòng hàng hơn nên sẽ chậm hơn, nhưng vài nghìn hóa đơn một tháng vẫn xong trong vài giây.
+
+## Những giới hạn cần biết
+
+- **Không kiểm tra chữ ký số** và không biết hóa đơn đã bị hủy, thay thế hay điều chỉnh. Luôn tra cứu tình trạng trên [hoadondientu.gdt.gov.vn](https://hoadondientu.gdt.gov.vn) trước khi kê khai.
+- **Không quy đổi ngoại tệ.** Hóa đơn USD được cộng riêng theo từng loại tiền; cột `ty_gia` có sẵn nếu bạn cần quy đổi trong Excel.
+- **Không đọc file PDF.** Chỉ file XML mới có dữ liệu máy đọc được; bản PDF chỉ để xem.
+- **Hóa đơn điều chỉnh, thay thế** được đọc như hóa đơn thường. Phiên bản này chưa đọc phần thông tin hóa đơn liên quan, nên hóa đơn gốc và hóa đơn điều chỉnh đều được cộng. Hãy đối chiếu thủ công các trường hợp này.
