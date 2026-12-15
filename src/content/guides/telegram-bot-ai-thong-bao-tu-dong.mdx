@@ -1,0 +1,141 @@
+---
+title: 'Cách kết nối Telegram Bot với AI để nhận thông báo tự động'
+description: 'Tạo bot Telegram, nối với AI API để trả lời tin nhắn và gửi thông báo từ workflow — có bộ lọc chat_id, giới hạn tần suất và log lỗi, kèm script Python chạy được.'
+quickAnswer: 'Tạo bot qua BotFather, lấy token, rồi dùng thư viện python-telegram-bot hoặc n8n để nhận tin nhắn và gọi AI API trả lời. Với cách này, một bot cá nhân phản hồi trong 1,5–3 giây và tốn dưới 0,5 USD/tháng cho khoảng 2.000 tin nhắn. Luôn giới hạn chat_id để bot không bị lạm dụng.'
+category: 'AI'
+publishedDate: 2025-12-04
+updatedDate: 2026-12-06
+featured: false
+difficulty: 'Cơ bản'
+tags: ['telegram', 'bot', 'ai-api', 'thong-bao']
+downloadUrl: '/downloads/telegram-ai-bot.py'
+downloadLabel: 'telegram-ai-bot.py'
+fileType: 'py'
+fileSize: '5.7 KB'
+faqs:
+  - question: 'Bot Telegram có bị giới hạn số tin nhắn không?'
+    answer: 'Có. Telegram giới hạn khoảng 30 tin nhắn/giây cho mỗi bot khi gửi hàng loạt, và khoảng 20 tin nhắn/phút cho mỗi nhóm. Với thông báo cá nhân, giới hạn này hiếm khi chạm tới, nhưng khi gửi báo cáo cho 50 người cùng lúc thì cần thêm độ trễ giữa các lần gửi.'
+  - question: 'Làm sao để bot chỉ trả lời trong nhóm của tôi?'
+    answer: 'Đặt biến môi trường ALLOWED_CHAT_IDS với danh sách ID được phép, cách nhau bằng dấu phẩy. Script sẽ bỏ qua mọi tin nhắn từ chat khác. Chat ID của nhóm là số âm bắt đầu bằng -100; gõ /start trong nhóm rồi xem log để lấy ID chính xác.'
+  - question: 'Có thể dùng bot để làm cổng điều khiển hệ thống không?'
+    answer: 'Không nên làm trực tiếp. Bot chỉ nên là kênh thông báo hoặc hỏi đáp đọc. Nếu cần điều khiển (restart service, chạy lệnh), phải thêm xác thực hai lớp, danh sách lệnh cho phép và ghi log kiểm toán — rủi ro bảo mật rất cao nếu token bị lộ.'
+---
+
+## Tổng quan kiến trúc
+
+Một bot AI tối thiểu cần 3 phần:
+
+1. **Kênh Telegram** — nhận tin nhắn, gửi phản hồi qua Bot API.
+2. **Bộ xử lý** — kiểm tra người gửi, giới hạn tần suất, dựng prompt.
+3. **Nhà cung cấp AI** — trả lời câu hỏi hoặc tóm tắt dữ liệu.
+
+Script đi kèm dùng `python-telegram-bot` (async) và gọi AI qua HTTP. Nó chạy được cả ở chế độ polling (máy cá nhân) và webhook (VPS).
+
+## Bước 1 — Tạo bot và lấy token
+
+1. Mở Telegram, tìm **@BotFather**.
+2. Gửi `/newbot`, đặt tên hiển thị và username (phải kết thúc bằng `bot`).
+3. BotFather trả về token dạng `123456789:AAH...`. **Đây là mật khẩu của bot** — không commit lên Git.
+
+Đặt biến môi trường:
+
+```bash title=".env"
+TELEGRAM_BOT_TOKEN=123456789:AAH...
+AI_API_KEY=sk-...
+AI_BASE_URL=https://api.openai.com/v1
+AI_MODEL=gpt-4o-mini
+ALLOWED_CHAT_IDS=-1001234567890
+```
+
+## Bước 2 — Cài và chạy script
+
+```bash title="Chạy bot"
+pip install "python-telegram-bot[rate-limiter]>=21" httpx python-dotenv
+python telegram-ai-bot.py
+```
+
+Script sẽ in ra `Bot đang chạy ở chế độ polling`. Mở chat với bot, gõ `/start` — bạn sẽ thấy phản hồi.
+
+## Bước 3 — Ba lớp bảo vệ bắt buộc
+
+### Lớp 1: Lọc chat_id
+
+```python title="Chỉ phục vụ chat được phép"
+ALLOWED = {int(x) for x in os.getenv("ALLOWED_CHAT_IDS", "").split(",") if x.strip()}
+
+async def guard(update, context):
+    chat_id = update.effective_chat.id
+    if ALLOWED and chat_id not in ALLOWED:
+        await update.message.reply_text("Chat này không được phép dùng bot.")
+        return False
+    return True
+```
+
+Không có lớp này, bot công khai sẽ bị dùng miễn phí và hóa đơn AI của bạn tăng không kiểm soát.
+
+### Lớp 2: Giới hạn tần suất
+
+`python-telegram-bot` có `AIORateLimiter` sẵn. Ngoài ra nên giới hạn theo người dùng:
+
+```python title="Chặn spam theo người dùng"
+from collections import defaultdict
+import time
+
+_last: dict[int, float] = defaultdict(float)
+COOLDOWN = 3.0  # giây
+
+def too_fast(user_id: int) -> bool:
+    now = time.monotonic()
+    if now - _last[user_id] < COOLDOWN:
+        return True
+    _last[user_id] = now
+    return False
+```
+
+### Lớp 3: Giới hạn độ dài và chi phí
+
+Cắt tin nhắn đầu vào ở 1.500 ký tự, đặt `max_tokens` cho phản hồi ở 300, và luôn dùng mô hình nhỏ cho câu hỏi thường ngày.
+
+## Bước 4 — Gửi thông báo từ workflow
+
+Bot không chỉ để chat. Cách dùng phổ biến nhất là gửi thông báo tự động từ n8n, cron job hoặc CI:
+
+```bash title="Gửi tin nhắn bằng HTTP"
+curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "chat_id": "'"${ALLOWED_CHAT_IDS}"'",
+    "text": "✅ Build hoàn tất trong 42 giây\nBranch: main",
+    "disable_web_page_preview": true
+  }'
+```
+
+Với n8n, dùng node **Telegram** thay vì HTTP để có sẵn credential và retry.
+
+## Bước 5 — Chuyển sang webhook khi deploy VPS
+
+Polling cần kết nối liên tục và không phù hợp với môi trường serverless. Trên VPS có HTTPS:
+
+```bash title="Đăng ký webhook"
+curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
+  -d "url=https://bot.example.com/tg/${TELEGRAM_BOT_TOKEN}" \
+  -d "secret_token=${WEBHOOK_SECRET}"
+```
+
+Nếu chưa có domain/TLS, dùng [Cloudflare Tunnel](/guides/cloudflare-tunnel-cong-cu-noi-bo/) để đưa endpoint webhook ra Internet mà không mở cổng router.
+
+## Lỗi thường gặp
+
+| Lỗi | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `401 Unauthorized` từ AI | API key sai hoặc hết hạn | Kiểm tra biến môi trường, không hard-code |
+| Bot im lặng trong nhóm | Privacy mode chặn tin nhắn | `/setprivacy` cho BotFather → Disable, hoặc dùng lệnh `/ask@bot` |
+| `409 Conflict` | Chạy 2 instance polling cùng lúc | Tắt instance cũ, hoặc chuyển sang webhook |
+| Tin nhắn dài bị cắt | Giới hạn 4.096 ký tự của Telegram | Chia thành nhiều phần, gửi lần lượt |
+| Chi phí tăng bất thường | Không giới hạn chat_id | Bật ALLOWED_CHAT_IDS và cooldown |
+
+## Chi phí thực tế
+
+Với bot cá nhân khoảng 2.000 tin nhắn/tháng, mỗi tin ~350 token vào và 150 token ra ở mô hình nhỏ: chi phí rơi vào **0,3–0,6 USD/tháng**. Phần lớn chi phí đến từ những câu hỏi dài; giới hạn input 1.500 ký tự giúp giữ mức này ổn định.
+
+Nếu dùng bot để tóm tắt báo cáo thay vì chat tự do, chi phí còn thấp hơn đáng kể vì prompt ngắn và đầu ra ngắn.

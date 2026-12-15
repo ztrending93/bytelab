@@ -1,0 +1,45 @@
+---
+/**
+ * Logo — dùng file brand thật trong /public/brand (sinh bởi
+ * scripts/generate-brand-assets.mjs).
+ *
+ * variant="lockup" — logo ngang đầy đủ: mark + chữ "ByteLab" (Header/Footer).
+ * variant="mark"   — chỉ biểu tượng vuông, khi cần logo nhỏ gọn.
+ */
+export interface Props {
+  size?: 'sm' | 'md' | 'lg';
+  variant?: 'lockup' | 'mark';
+  class?: string;
+  href?: string;
+}
+
+const { size = 'md', variant = 'lockup', class: className, href = '/' } = Astro.props;
+
+const heights = { sm: 26, md: 34, lg: 44 } as const;
+const h = heights[size];
+
+// Tỉ lệ đo từ file nguồn: lockup 912x258 = 3.535
+const ratio = variant === 'lockup' ? 3.535 : 1;
+const width = Math.round(h * ratio);
+---
+
+<a
+  href={href}
+  class:list={['group inline-flex shrink-0 items-center', className]}
+  aria-label="ByteLab — Trang chủ"
+>
+  <img
+    src={variant === 'lockup' ? '/brand/logo-lockup@2x.png' : '/brand/logo-mark.png'}
+    srcset={variant === 'lockup'
+      ? '/brand/logo-lockup.png 1x, /brand/logo-lockup@2x.png 2x, /brand/logo-lockup@3x.png 3x'
+      : undefined}
+    width={width}
+    height={h}
+    alt="ByteLab"
+    class="w-auto object-contain transition-transform duration-300 group-hover:-rotate-1"
+    style={`height:${h}px;width:auto`}
+    loading="eager"
+    decoding="async"
+    fetchpriority="high"
+  />
+</a>

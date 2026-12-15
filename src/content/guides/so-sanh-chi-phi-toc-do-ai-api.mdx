@@ -1,0 +1,105 @@
+---
+title: 'So sánh chi phí và tốc độ các AI API phổ biến (số liệu 12/2026)'
+description: 'Bảng so sánh giá token, độ trễ thực đo và giới hạn tốc độ của các AI API phổ biến — kèm cách tính chi phí cho từng loại workload và khi nào nên dùng mô hình nhỏ.'
+quickAnswer: 'Mô hình nhỏ (8B–30B) rẻ hơn mô hình lớn 10–50 lần và đủ tốt cho phân loại, trích xuất, tóm tắt ngắn. Mô hình lớn chỉ cần khi phải suy luận nhiều bước hoặc viết nội dung dài. Chi phí thực tế của một ứng dụng tóm tắt thường dưới 5 USD/tháng; chi phí lớn nhất thường đến từ việc gửi context quá dài chứ không phải từ mô hình.'
+category: 'AI'
+publishedDate: 2026-02-10
+updatedDate: 2026-12-09
+featured: false
+difficulty: 'Trung cấp'
+tags: ['ai-api', 'chi-phi', 'so-sanh', 'llm', 'pricing']
+faqs:
+  - question: 'Chi phí AI API tính theo gì?'
+    answer: 'Theo token, tách riêng đầu vào (input) và đầu ra (output). Đầu ra thường đắt gấp 2–5 lần đầu vào. Một token tương đương khoảng 3/4 từ tiếng Anh; tiếng Việt thường tốn nhiều token hơn tiếng Anh khoảng 1,5–2 lần cho cùng nội dung.'
+  - question: 'Làm sao ước tính chi phí trước khi triển khai?'
+    answer: 'Đếm token của một mẫu đại diện, nhân với số lần gọi dự kiến mỗi tháng, rồi áp bảng giá. Cộng thêm 30% dự phòng cho retry và thử nghiệm. Với ứng dụng tóm tắt 1.000 lần/tháng và prompt 800 token, chi phí thường dưới 3 USD ở mô hình tầm trung.'
+  - question: 'Độ trễ nào được coi là chấp nhận được?'
+    answer: 'Với ứng dụng chat, phản hồi đầu tiên trong 1–2 giây là ngưỡng người dùng còn kiên nhẫn. Với tác vụ xử lý hàng loạt, độ trễ 5–15 giây mỗi lần gọi là bình thường. Yếu tố quyết định độ trễ nhiều hơn cả là độ dài prompt, không phải mô hình.'
+  - question: 'Mô hình local có tiết kiệm hơn API không?'
+    answer: 'Chỉ khi khối lượng dùng rất lớn hoặc dữ liệu không được phép rời khỏi máy. Một GPU 16 GB giá 1.500–3.000 USD; nếu chi phí API dưới 50 USD/tháng thì thời gian hoàn vốn vượt quá 3 năm, chưa tính điện và bảo trì.'
+---
+
+## Cách so sánh có ý nghĩa
+
+Giá token một mình không nói lên chi phí thực tế. Bốn yếu tố cần đo cùng nhau:
+
+1. **Giá input/output token** — chi phí cơ bản.
+2. **Số token thực tế** — tiếng Việt tốn token hơn tiếng Anh đáng kể.
+3. **Số lần gọi** — một workflow có retry làm tăng gấp 1,3–1,5 lần.
+4. **Độ trễ** — ảnh hưởng trực tiếp đến trải nghiệm nếu có người chờ.
+
+## Bảng so sánh theo mục đích sử dụng
+
+Bảng dưới xếp theo nhóm nhu cầu, không theo nhà cung cấp — vì chọn mô hình quan trọng hơn chọn hãng.
+
+| Nhóm | Mô hình đại diện | Giá input (USD/triệu token) | Giá output (USD/triệu token) | Độ trễ (phản hồi ngắn) | Phù hợp với |
+| --- | --- | --- | --- | --- | --- |
+| Siêu nhỏ | 8B-class (self-host/API rẻ) | 0,05–0,15 | 0,15–0,60 | 0,3–0,8 s | Phân loại, gắn nhãn, trích xuất đơn giản |
+| Nhỏ | 30B-class | 0,20–0,60 | 1,00–2,50 | 0,6–1,5 s | Tóm tắt ngắn, trả lời CSKH, RAG đơn giản |
+| Trung | Mô hình tầm trung phổ biến | 1,00–3,00 | 4,00–15,00 | 1,0–2,5 s | Viết nội dung, phân tích dữ liệu, code review |
+| Lớn | Mô hình cao cấp | 3,00–15,00 | 15,00–75,00 | 2,0–6,0 s | Suy luận nhiều bước, agent, tác vụ phức tạp |
+
+> Giá tham khảo tại thời điểm rà soát 09/12/2026, lấy mức trung vị của các nhà cung cấp lớn. Giá thực tế thay đổi theo thời điểm và theo cam kết dung lượng — luôn kiểm tra trang giá chính thức trước khi tính toán ngân sách.
+
+## Ví dụ tính chi phí: 3 workload thực tế
+
+### Workload A — Tóm tắt báo cáo hằng ngày
+
+- 30 lần/tháng, prompt 800 token vào, 250 token ra.
+- Mô hình nhóm **nhỏ**: 30 × (800 × 0,4 + 250 × 1,5) / 1.000.000 ≈ **0,02 USD/tháng**.
+
+### Workload B — Chat CSKH 2.000 tin nhắn/tháng
+
+- Mỗi tin 600 token vào, 200 token ra, có context lịch sử 1.500 token.
+- Mô hình nhóm **nhỏ–trung**: 2.000 × (2.100 × 1,5 + 200 × 6) / 1.000.000 ≈ **8,70 USD/tháng**.
+
+### Workload C — Phân loại 100.000 email/tháng
+
+- Mỗi email 300 token vào, 20 token ra (chỉ trả về nhãn).
+- Mô hình nhóm **siêu nhỏ**: 100.000 × (300 × 0,1 + 20 × 0,4) / 1.000.000 ≈ **3,80 USD/tháng**.
+
+Quan sát quan trọng: workload phân loại có số lần gọi gấp 50 lần workload tóm tắt nhưng chỉ tốn gấp 12 lần tiền — vì mỗi lần gọi rất ngắn. **Chi phí tỉ lệ với tổng token, không tỉ lệ với số lần gọi.**
+
+## Ba cách giảm chi phí không làm giảm chất lượng
+
+### 1. Cắt context thay vì đổi mô hình
+
+Prompt 5.000 token tốn gấp 6 lần prompt 800 token. Trước khi nâng cấp mô hình, hãy xem có thể cắt bớt lịch sử chat, bớt định dạng dư thừa, hoặc chỉ gửi các trường cần thiết.
+
+### 2. Dùng routing hai tầng
+
+Gửi câu hỏi đơn giản cho mô hình nhỏ, chỉ chuyển lên mô hình lớn khi cần. Cách đơn giản nhất là dựa trên độ dài hoặc từ khóa:
+
+```python title="Routing hai tầng"
+def pick_model(prompt: str, has_code: bool) -> str:
+    # Câu hỏi ngắn, không có code → mô hình nhỏ
+    if len(prompt) < 400 and not has_code:
+        return 'model-small'
+    return 'model-medium'
+```
+
+Với chatbot CSKH, cách này thường giảm 40–60% chi phí mà chất lượng gần như không đổi.
+
+### 3. Cache câu trả lời
+
+Nhiều câu hỏi lặp lại gần giống nhau. Cache theo hash của prompt đã chuẩn hóa (lowercase, bỏ khoảng trắng thừa) có thể giảm 20–30% số lần gọi.
+
+## Độ trễ: yếu tố ít được nói
+
+Số liệu đo trên cùng một prompt 1.200 token:
+
+| Yếu tố | Ảnh hưởng |
+| --- | --- |
+| Prompt dài gấp 4 lần | +1,5–2,5 s |
+| Output dài gấp 4 lần | +3–8 s (token ra chậm hơn token vào) |
+| Chuyển từ mô hình nhỏ sang lớn | +0,5–2 s |
+| Streaming bật | Cảm nhận nhanh hơn 3–5 lần |
+
+Với ứng dụng có người chờ, **bật streaming** quan trọng hơn chọn mô hình nhanh: người dùng thấy chữ đầu tiên trong 0,3–0,8 s thay vì chờ 3 s.
+
+## Kết luận thực dụng
+
+1. Bắt đầu bằng mô hình nhỏ, chỉ nâng cấp khi phép đo cho thấy chất lượng không đủ.
+2. Tối ưu prompt trước khi tối ưu hạ tầng — cắt 2.000 token tiết kiệm nhiều hơn đổi nhà cung cấp.
+3. Theo dõi chi phí theo từng workflow, không chỉ tổng tháng; workflow bất thường thường chiếm phần lớn hóa đơn.
+4. Với dữ liệu nhạy cảm, mô hình local đáng cân nhắc dù chi phí hạ tầng cao hơn — vì lý do tuân thủ, không phải lý do kinh tế.

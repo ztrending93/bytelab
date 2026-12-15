@@ -1,0 +1,153 @@
+{
+  "name": "Báo cáo bán hàng tự động bằng AI (Google Sheets → AI → Telegram)",
+  "version": 1,
+  "description": "Workflow n8n mẫu: Schedule → Google Sheets (đọc đơn hàng) → Code (tính KPI) → AI Agent (viết nhận xét) → Google Sheets (ghi báo cáo) → Telegram (gửi tóm tắt). Không chứa API key hay token.",
+  "nodeCount": 6,
+  "authors": ["ByteLab"],
+  "license": "MIT — dùng tự do cho mục đích cá nhân và thương mại",
+  "setup": [
+    "Import file vào n8n: Workflows → Import from File",
+    "Gắn credential Google Sheets OAuth2, OpenAI API và Telegram Bot",
+    "Thay spreadsheetId và sheetName bằng ID sheet của bạn",
+    "Chạy Execute Workflow một lần để kiểm tra trước khi bật Active"
+  ],
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      },
+      "id": "b1a1a1a1-0001-4a01-9001-000000000001",
+      "name": "Mỗi sáng 7:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-460, 0]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "THAY_BANG_SPREADSHEET_ID_CUA_BAN",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "don_hang",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "b1a1a1a1-0002-4a01-9001-000000000002",
+      "name": "Đọc đơn hàng",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [-240, 0],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "THAY_BANG_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// items: mỗi item là một dòng trong sheet\nconst rows = items.map((i) => i.json);\n\nconst clean = rows.map((r) => ({\n  ngay: String(r.ngay).slice(0, 10),\n  ma_sp: String(r.ma_sp),\n  ten_sp: String(r.ten_sp),\n  so_luong: Number(r.so_luong) || 0,\n  don_gia: Number(String(r.don_gia).replace(/[^\\d]/g, '')) || 0,\n}));\n\nconst doanhThu = (arr) => arr.reduce((s, r) => s + r.so_luong * r.don_gia, 0);\n\nconst ngayMoiNhat = clean.reduce((m, r) => (r.ngay > m ? r.ngay : m), '');\nconst moc = new Date(ngayMoiNhat);\nconst truoc7 = new Date(moc);\ntruoc7.setDate(truoc7.getDate() - 7);\n\nconst kyNay = clean.filter((r) => r.ngay > truoc7.toISOString().slice(0, 10));\nconst kyTruoc = clean.filter((r) => r.ngay <= truoc7.toISOString().slice(0, 10));\n\nconst tongNay = doanhThu(kyNay);\nconst tongTruoc = doanhThu(kyTruoc);\nconst thayDoi = tongTruoc > 0 ? ((tongNay - tongTruoc) / tongTruoc) * 100 : 0;\n\nconst theoSp = {};\nfor (const r of kyNay) {\n  theoSp[r.ten_sp] = (theoSp[r.ten_sp] || 0) + r.so_luong * r.don_gia;\n}\nconst top3 = Object.entries(theoSp)\n  .sort((a, b) => b[1] - a[1])\n  .slice(0, 3)\n  .map(([ten, dt]) => ({ ten, doanhThu: dt }));\n\nconst theoSpTruoc = {};\nfor (const r of kyTruoc) {\n  theoSpTruoc[r.ten_sp] = (theoSpTruoc[r.ten_sp] || 0) + r.so_luong * r.don_gia;\n}\nconst giamManh = Object.entries(theoSp)\n  .map(([ten, dt]) => {\n    const cu = theoSpTruoc[ten] || 0;\n    return { ten, chenh: dt - cu, phanTram: cu > 0 ? ((dt - cu) / cu) * 100 : 0 };\n  })\n  .filter((x) => x.phanTram < -20 && (theoSpTruoc[x.ten] || 0) > 0)\n  .sort((a, b) => a.phanTram - b.phanTram)\n  .slice(0, 3);\n\nreturn [{\n  json: {\n    ky: truoc7.toISOString().slice(0, 10) + ' → ' + ngayMoiNhat,\n    tongDoanhThu: tongNay,\n    tongKyTruoc: tongTruoc,\n    phanTramThayDoi: Math.round(thayDoi * 10) / 10,\n    soDon: kyNay.length,\n    top3,\n    giamManh,\n  },\n}];"
+      },
+      "id": "b1a1a1a1-0003-4a01-9001-000000000003",
+      "name": "Tính chỉ số",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-20, 0]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Bạn là chuyên viên phân tích bán hàng. Viết nhận xét báo cáo bằng tiếng Việt, tối đa 120 từ, chia 3 đoạn ngắn: (1) tổng quan doanh thu và mức thay đổi, (2) điểm bất thường cần chú ý, (3) một đề xuất hành động cụ thể. Chỉ dùng các con số được cung cấp, không tự tính toán thêm. Không chào hỏi, không dùng từ hoa mỹ.\n\nDữ liệu kỳ {{ $json.ky }}:\n- Tổng doanh thu: {{ $json.tongDoanhThu }} VNĐ\n- Kỳ trước: {{ $json.tongKyTruoc }} VNĐ\n- Thay đổi: {{ $json.phanTramThayDoi }}%\n- Số đơn: {{ $json.soDon }}\n- Top 3 sản phẩm: {{ JSON.stringify($json.top3) }}\n- Sản phẩm giảm mạnh: {{ JSON.stringify($json.giamManh) }}",
+        "options": {}
+      },
+      "id": "b1a1a1a1-0004-4a01-9001-000000000004",
+      "name": "AI viết nhận xét",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "THAY_BANG_SPREADSHEET_ID_CUA_BAN",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "bao_cao",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ngay": "={{ $now.toFormat('yyyy-MM-dd') }}",
+            "tong_doanh_thu": "={{ $('Tính chỉ số').item.json.tongDoanhThu }}",
+            "phan_tram": "={{ $('Tính chỉ số').item.json.phanTramThayDoi }}",
+            "nhan_xet": "={{ $json.output }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "b1a1a1a1-0005-4a01-9001-000000000005",
+      "name": "Ghi báo cáo",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [460, 0],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "THAY_BANG_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "THAY_BANG_CHAT_ID_NHOM",
+        "text": "=📊 Báo cáo {{ $('Tính chỉ số').item.json.ky }}\nDoanh thu: {{ $('Tính chỉ số').item.json.tongDoanhThu }}đ ({{ $('Tính chỉ số').item.json.phanTramThayDoi }}%)\nĐơn: {{ $('Tính chỉ số').item.json.soDon }}\n\n{{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b1a1a1a1-0006-4a01-9001-000000000006",
+      "name": "Gửi Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [700, 0],
+      "credentials": {
+        "telegramApi": {
+          "id": "THAY_BANG_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Mỗi sáng 7:00": { "main": [[{ "node": "Đọc đơn hàng", "type": "main", "index": 0 }]] },
+    "Đọc đơn hàng": { "main": [[{ "node": "Tính chỉ số", "type": "main", "index": 0 }]] },
+    "Tính chỉ số": { "main": [[{ "node": "AI viết nhận xét", "type": "main", "index": 0 }]] },
+    "AI viết nhận xét": { "main": [[{ "node": "Ghi báo cáo", "type": "main", "index": 0 }]] },
+    "Ghi báo cáo": { "main": [[{ "node": "Gửi Telegram", "type": "main", "index": 0 }]] }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {}
+}

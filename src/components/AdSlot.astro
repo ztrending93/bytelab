@@ -1,0 +1,44 @@
+---
+/**
+ * AdSlot — khung giữ chỗ AdSense chống nhảy layout (CLS = 0).
+ * Mỗi slot có min-height cố định theo tỉ lệ quảng cáo; nhãn "Quảng cáo"
+ * hiển thị trước khi AdSense nạp.
+ *
+ * Khi có mã AdSense thật: thêm script loader + `<ins class="adsbygoogle">`
+ * vào slot này, giữ nguyên wrapper và min-height bên dưới.
+ */
+export interface Props {
+  /** Vị trí logic, dùng cho data-attr và ghi chú */
+  position: 'article-top' | 'article-mid' | 'article-bottom' | 'sidebar' | 'landing';
+  /** Tỉ lệ khung — quyết định min-height để không CLS */
+  format?: 'leaderboard' | 'rectangle' | 'in-article' | 'sidebar';
+  class?: string;
+}
+
+const { position, format = 'in-article', class: className } = Astro.props;
+
+const formats = {
+  leaderboard: { minH: 'min-h-[90px] md:min-h-[90px]', maxW: 'max-w-[728px]', label: '728 × 90' },
+  rectangle: { minH: 'min-h-[250px]', maxW: 'max-w-[336px]', label: '336 × 250' },
+  'in-article': { minH: 'min-h-[280px]', maxW: 'max-w-[580px]', label: 'Responsive' },
+  sidebar: { minH: 'min-h-[600px]', maxW: 'max-w-[300px]', label: '300 × 600' },
+}[format];
+---
+
+<aside
+  class:list={['not-prose mx-auto my-10 w-full', className]}
+  aria-label="Quảng cáo"
+  data-ad-slot={position}
+>
+  <div
+    class:list={[
+      'flex w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white/60 text-slate-gray',
+      formats.minH,
+      formats.maxW,
+    ]}
+    style="contain: layout style;"
+  >
+    <span class="font-mono text-[10px] tracking-[0.18em] uppercase">Quảng cáo</span>
+    <span class="text-[11px] text-slate-400">{formats.label}</span>
+  </div>
+</aside>

@@ -1,0 +1,176 @@
+---
+title: 'Cách tự động hóa tạo video ngắn bằng AI và FFmpeg'
+description: 'Pipeline tạo video dọc 9:16 tự động: AI viết kịch bản, TTS tạo giọng đọc, FFmpeg ghép ảnh/âm thanh/phụ đề — chạy batch 20 video trong một lệnh, có script kiểm tra và xử lý lỗi.'
+quickAnswer: 'Pipeline gồm bốn bước: AI viết kịch bản ngắn, TTS chuyển thành giọng đọc, FFmpeg ghép ảnh nền với âm thanh và phụ đề, rồi xuất video 1080×1920. Một video 30 giây render trong 8–15 giây trên CPU 8 nhân. Chạy batch 20 video mất khoảng 4 phút, chi phí AI chỉ vài cent.'
+category: 'AI'
+publishedDate: 2026-07-08
+updatedDate: 2026-12-03
+featured: false
+difficulty: 'Nâng cao'
+tags: ['ffmpeg', 'video-ngan', 'ai', 'automation', 'tts']
+downloadUrl: '/downloads/render-video.sh'
+downloadLabel: 'render-video.sh'
+fileType: 'sh'
+faqs:
+  - question: 'Có cần GPU để render video bằng FFmpeg không?'
+    answer: 'Không. FFmpeg dùng CPU với bộ mã hóa libx264 rất hiệu quả cho video 1080×1920 dưới 60 giây. GPU chỉ cần khi render hàng trăm video hoặc dùng hiệu ứng nặng. Với 20 video/ngày, CPU 8 nhân hoàn toàn đủ.'
+  - question: 'Dùng TTS nào cho tiếng Việt tự nhiên?'
+    answer: 'Các dịch vụ TTS thương mại cho chất lượng tiếng Việt tốt nhất hiện nay, chi phí khoảng 0,015 USD/1.000 ký tự. Với giọng miễn phí, có thể dùng Edge TTS với giọng vi-VN — chất lượng chấp nhận được nhưng kém tự nhiên hơn ở câu dài.'
+  - question: 'Phụ đề nên đốt vào video hay xuất file .srt riêng?'
+    answer: 'Với video ngắn đăng mạng xã hội, nên đốt vào video vì người xem thường tắt tiếng. Nếu cần đa ngôn ngữ, giữ file .srt riêng để nền tảng tự hiển thị theo ngôn ngữ người xem. Dùng filter subtitles với force_style để đốt phụ đề.'
+  - question: 'Làm sao tránh video bị mờ khi đăng lên mạng xã hội?'
+    answer: 'Render đúng 1080×1920 (9:16), bitrate video 6–8 Mbps, keyframe cách nhau 2 giây. Các nền tảng nén lại mọi video khi upload, nên render ở chất lượng cao hơn mức cần một chút giúp giữ chi tiết sau khi nén.'
+---
+
+## Kiến trúc pipeline
+
+Pipeline đi theo bốn bước, mỗi bước là một script độc lập để có thể chạy lại riêng khi lỗi:
+
+1. **Viết kịch bản** — AI sinh JSON gồm `tieu_de`, `loi_thoai`, `hinh_anh_goi_y`.
+2. **Tạo giọng đọc** — TTS xuất file `.mp3` và timestamp từng câu.
+3. **Dựng phụ đề** — chuyển timestamp thành file `.srt`.
+4. **Render** — FFmpeg ghép ảnh + audio + phụ đề thành `.mp4`.
+
+Kết cấu thư mục:
+
+```text title="Cấu trúc thư mục"
+videos/
+├── 001/
+│   ├── script.json
+│   ├── voice.mp3
+│   ├── subs.srt
+│   └── final.mp4
+├── assets/backgrounds/     # ảnh nền 1080x1920
+└── render.sh
+```
+
+## Bước 1 — Kịch bản từ AI
+
+Prompt yêu cầu trả về JSON hợp lệ, không văn bản thừa:
+
+```text title="Prompt sinh kịch bản"
+Viết kịch bản video dọc 30 giây về chủ đề: {{ chu_de }}
+Trả về DUY NHẤT một JSON hợp lệ, không giải thích, theo schema:
+{
+  "tieu_de": "tối đa 8 từ",
+  "loi_thoai": "100-130 từ, câu ngắn dưới 15 từ",
+  "hinh_anh_goi_y": ["3 mô tả ảnh nền"]
+}
+Quy tắc: câu đầu phải là câu hook gây tò mò. Không dùng emoji.
+Không đề cập số liệu bạn không có.
+```
+
+Với 20 video mỗi ngày, chi phí kịch bản khoảng **0,02–0,05 USD** ở mô hình tầm trung.
+
+## Bước 2 — Giọng đọc
+
+Nếu dùng dịch vụ thương mại, gọi API và lưu `.mp3`. Nếu dùng Edge TTS miễn phí:
+
+```bash title="Tạo giọng đọc"
+pip install edge-tts
+
+edge-tts \
+  --voice vi-VN-HoaiMyNeural \
+  --rate=-4% \
+  --text "$(jq -r .loi_thoai 001/script.json)" \
+  --write-media 001/voice.mp3 \
+  --write-subtitles 001/subs.srt
+```
+
+`--rate=-4%` làm giọng chậm lại một chút — tốc độ mặc định thường quá nhanh với nội dung kỹ thuật.
+
+## Bước 3 — Kiểm tra file trước khi render
+
+Render là bước tốn thời gian nhất, nên kiểm tra đầu vào trước:
+
+```bash title="Kiểm tra trước khi render"
+#!/usr/bin/env bash
+set -euo pipefail
+
+dir="$1"
+for f in script.json voice.mp3 subs.srt; do
+  [[ -s "$dir/$f" ]] || { echo "Thiếu hoặc rỗng: $dir/$f"; exit 1; }
+done
+
+duration=$(ffprobe -v error -show_entries format=duration \
+  -of default=nw=1:nk=1 "$dir/voice.mp3")
+if (( $(echo "$duration > 62" | bc -l) )); then
+  echo "Audio quá dài: ${duration}s (giới hạn 62s)"
+  exit 1
+fi
+echo "OK: ${duration}s"
+```
+
+Kiểm tra độ dài là quan trọng nhất: nếu kịch bản vượt 60 giây, video sẽ bị nền tảng cắt hoặc phải nén âm thanh.
+
+## Bước 4 — Lệnh FFmpeg render
+
+```bash title="Render 1080x1920"
+ffmpeg -y \
+  -loop 1 -i "assets/backgrounds/bg-01.jpg" \
+  -i "$dir/voice.mp3" \
+  -vf "scale=1080:1920:force_original_aspect_ratio=increase,\
+crop=1080:1920,\
+subtitles=$dir/subs.srt:force_style='FontName=Inter,FontSize=17,Bold=1,\
+PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=3,\
+Outline=2,Shadow=0,MarginV=180,Alignment=2'" \
+  -c:v libx264 -preset medium -crf 20 \
+  -c:a aac -b:a 128k -ar 44100 \
+  -pix_fmt yuv420p \
+  -shortest -movflags +faststart \
+  "$dir/final.mp4"
+```
+
+Các tham số then chốt:
+
+- `scale` + `crop` — đảm bảo đúng 9:16 dù ảnh gốc khác tỉ lệ, không bị méo.
+- `BorderStyle=3` + `Outline=2` — phụ đề có viền đen, đọc được trên mọi nền ảnh.
+- `MarginV=180` — đẩy phụ đề lên khỏi vùng UI của TikTok/Reels.
+- `yuv420p` — bắt buộc để trình phát web hiểu đúng màu.
+- `faststart` — cho phép phát ngay khi tải.
+
+## Bước 5 — Chuyển cảnh động
+
+Ảnh tĩnh 30 giây sẽ nhàm. Thêm chuyển động chậm bằng `zoompan`:
+
+```bash title="Zoom chậm (Ken Burns)"
+-vf "scale=2160:3840,\
+zoompan=z='min(zoom+0.0006,1.15)':d=750:s=1080x1920:fps=25,\
+subtitles=$dir/subs.srt:force_style='...'"
+```
+
+Lưu ý: `zoompan` render chậm gấp 2–3 lần và dễ làm mờ ảnh nếu scale lên quá. Ảnh nền nên có độ phân giải ít nhất 2160×3840.
+
+## Bước 6 — Chạy batch
+
+```bash title="Render 20 video"
+for d in videos/*/; do
+  [[ -f "$d/voice.mp3" ]] || continue
+  ./check-input.sh "$d" || { echo "Bỏ qua $d"; continue; }
+  ffmpeg -y -loglevel error ... "$d/final.mp4" \
+    && echo "✓ $d" || echo "✗ $d"
+done
+```
+
+Thời gian đo được: **8–15 giây/video** ở preset `medium`, **4–6 giây** ở preset `veryfast` (chất lượng thấp hơn rõ khi phóng to).
+
+## Tối ưu hiệu năng
+
+| Tối ưu | Tác động |
+| --- | --- |
+| `-preset veryfast` | Nhanh gấp 2, file lớn hơn 30% |
+| Ảnh nền 1080×1920 sẵn | Bỏ được bước scale/crop |
+| Audio mono | Giảm 30–40% thời gian encode audio |
+| `-threads 0` | Dùng toàn bộ nhân CPU |
+| Render song song 2–3 tiến trình | Nhanh hơn nhưng tốn RAM |
+
+## Lỗi thường gặp
+
+| Lỗi | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Video mờ | Ảnh nền nhỏ hơn 1080×1920 | Dùng ảnh 2160×3840 |
+| Phụ đề không hiện | Đường dẫn `.srt` có dấu cách | Đặt trong dấu nháy, escape `\:` |
+| Âm thanh lệch hình | Không dùng `-shortest` | Thêm `-shortest`, kiểm tra độ dài audio |
+| Màu bị sai trên điện thoại | Thiếu `-pix_fmt yuv420p` | Thêm tham số này |
+| Render bị dừng giữa chừng | Hết dung lượng đĩa | Kiểm tra dung lượng, xoá file trung gian |
+| Subtitle lỗi font tiếng Việt | Font thiếu glyph | Cài font có tiếng Việt, dùng `fontsdir` |

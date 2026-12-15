@@ -1,0 +1,186 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../site.config';
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: 'Giới thiệu ByteLab & phương pháp kiểm chứng',
+  url: `${site.url}/about/`,
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: { '@id': `${site.url}/#organization` },
+  mainEntity: {
+    '@type': 'Organization',
+    '@id': `${site.url}/#organization`,
+    name: site.name,
+    foundingDate: String(site.foundingYear),
+    description: site.description,
+    email: site.email,
+    knowsAbout: ['n8n', 'Make (Integromat)', 'Python automation', 'LLM API', 'AI agents'],
+  },
+});
+
+const principles = [
+  {
+    title: 'Số liệu phải đo được, không phải cảm nhận',
+    body: 'Mỗi khi bài viết nêu thời gian chạy, chi phí hay giới hạn, điều kiện đo được ghi rõ: cấu hình máy, phiên bản công cụ, khối lượng dữ liệu. Bạn có thể tái lập và kiểm tra.',
+  },
+  {
+    title: 'File phải chạy được ngay',
+    body: 'Workflow và script tải về luôn là file thật — không phải ảnh chụp màn hình. Trước khi đưa lên, file được import và chạy trên môi trường sạch để loại bỏ lỗi cấu hình phổ biến.',
+  },
+  {
+    title: 'Nêu giới hạn trước khi nêu ưu điểm',
+    body: 'Mỗi bài có mục “lỗi thường gặp” và “giới hạn cần biết”. Nếu một công cụ không phù hợp với tình huống của bạn, bài viết phải nói rõ thay vì bán giải pháp.',
+  },
+  {
+    title: 'Cập nhật theo chu kỳ 3–6 tháng',
+    body: 'Giá gói, hạn mức execution và phiên bản API thay đổi liên tục. Bài trụ cột được rà soát lại định kỳ và ghi ngày cập nhật ở đầu mỗi bài.',
+  },
+];
+
+const disclosure = [
+  'Liên kết affiliate tới n8n Cloud, Make, nhà cung cấp AI API và dịch vụ hosting có thể xuất hiện trong bài. Nếu bạn mua qua các liên kết đó, ByteLab có thể nhận một khoản hoa hồng nhỏ — không làm tăng chi phí của bạn.',
+  'ByteLab không nhận tiền để thay đổi kết luận kỹ thuật. Các bảng so sánh được viết trước khi đăng ký bất kỳ chương trình affiliate nào.',
+  'Không có bài viết nào được nhà cung cấp dịch vụ duyệt trước khi đăng.',
+  'File tải về hoàn toàn miễn phí và không cần đăng ký email.',
+];
+
+const metrics = [
+  { k: 'Cấu hình đo tham chiếu', v: 'VPS 2 vCPU / 4 GB RAM, Ubuntu 24.04, Docker 27' },
+  { k: 'Phiên bản công cụ', v: 'n8n 1.x, Make (bản web 2026), Python 3.12' },
+  { k: 'Ngày rà soát gần nhất', v: '10/12/2026' },
+  { k: 'Chu kỳ rà soát', v: '3–6 tháng cho bài trụ cột, 6–12 tháng cho bài phụ' },
+];
+---
+
+<BaseLayout
+  title="Giới thiệu & phương pháp"
+  description="ByteLab viết hướng dẫn về tự động hóa và AI dựa trên workflow chạy thật, có số liệu tái lập được, file tải về miễn phí và ngày cập nhật rõ ràng."
+  jsonLd={jsonLd}
+>
+  <header class="border-b border-slate-200 bg-white">
+    <div class="container-page py-12 md:py-16">
+      <p class="font-mono text-[11px] tracking-[0.18em] text-lab-coral-dark uppercase">
+        Về ByteLab
+      </p>
+      <h1 class="mt-3 max-w-3xl font-heading text-[2.1rem] leading-tight font-bold text-byte-navy md:text-[2.75rem]">
+        Tài nguyên kỹ thuật cho người phải làm việc thật với tự động hóa
+      </h1>
+      <p class="mt-4 max-w-2xl text-[1.02rem] leading-relaxed text-slate-gray">
+        {site.description}
+      </p>
+    </div>
+  </header>
+
+  <section class="container-page py-12">
+    <div class="grid gap-10 lg:grid-cols-[1.4fr_0.6fr]">
+      <div>
+        <h2 class="font-heading text-2xl font-bold text-byte-navy">
+          Nguyên tắc viết bài
+        </h2>
+        <div class="mt-5 grid gap-4 sm:grid-cols-2">
+          {
+            principles.map((p) => (
+              <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+                <h3 class="font-heading text-[0.95rem] font-bold text-byte-navy">{p.title}</h3>
+                <p class="mt-2 text-sm leading-relaxed text-slate-gray">{p.body}</p>
+              </div>
+            ))
+          }
+        </div>
+
+        <h2 class="mt-12 font-heading text-2xl font-bold text-byte-navy">
+          Điều kiện kiểm thử tham chiếu
+        </h2>
+        <p class="mt-3 text-[0.95rem] leading-relaxed text-slate-gray">
+          Trừ khi bài viết ghi khác, mọi phép đo thời gian và chi phí trên ByteLab được thực hiện ở
+          cấu hình dưới đây. Nếu máy bạn khác về CPU hoặc băng thông mạng, thời gian thực tế sẽ lệch
+          theo.
+        </p>
+        <dl class="mt-4 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          {
+            metrics.map((m) => (
+              <div class="grid gap-1 px-5 py-3.5 sm:grid-cols-[220px_1fr] sm:gap-4">
+                <dt class="text-[13px] font-semibold text-byte-navy">{m.k}</dt>
+                <dd class="text-[13px] text-slate-gray">{m.v}</dd>
+              </div>
+            ))
+          }
+        </dl>
+
+        <h2 class="mt-12 font-heading text-2xl font-bold text-byte-navy">
+          Minh bạch affiliate
+        </h2>
+        <ul class="mt-4 space-y-3">
+          {
+            disclosure.map((d) => (
+              <li class="flex gap-3 text-[0.95rem] leading-relaxed text-slate-gray">
+                <span class="mt-2 size-1.5 shrink-0 rounded-full bg-lab-coral" aria-hidden="true" />
+                <span>{d}</span>
+              </li>
+            ))
+          }
+        </ul>
+
+        <h2 class="mt-12 font-heading text-2xl font-bold text-byte-navy">
+          Định dạng bài viết
+        </h2>
+        <p class="mt-3 text-[0.95rem] leading-relaxed text-slate-gray">
+          Mọi bài đều theo cùng một cấu trúc để bạn biết đọc ở đâu:
+        </p>
+        <ol class="mt-4 space-y-2.5">
+          {
+            [
+              'Hộp “Trả lời nhanh” 40–60 từ ngay dưới tiêu đề — nếu chỉ cần câu trả lời ngắn.',
+              'Tổng quan kiến trúc hoặc bảng so sánh định lượng.',
+              'Các bước đánh số, mỗi bước có lệnh/mã cụ thể.',
+              'Mục “lỗi thường gặp” dạng bảng: triệu chứng → nguyên nhân → cách sửa.',
+              'File tải về (nếu có) và câu hỏi thường gặp.',
+            ].map((item, index) => (
+              <li class="flex gap-3 text-[0.95rem] leading-relaxed text-slate-gray">
+                <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-byte-navy font-mono text-[11px] font-semibold text-white">
+                  {index + 1}
+                </span>
+                <span>{item}</span>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+
+      <aside class="space-y-5">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+          <p class="font-mono text-[11px] tracking-[0.16em] text-slate-gray uppercase">Liên hệ</p>
+          <p class="mt-2 text-sm leading-relaxed text-slate-gray">
+            Báo lỗi trong bài, đề xuất chủ đề hoặc yêu cầu kiểm chứng lại số liệu:
+          </p>
+          <a
+            href={`mailto:${site.email}`}
+            class="mt-2 inline-flex break-all font-mono text-sm font-semibold text-lab-coral-dark hover:underline"
+          >
+            {site.email}
+          </a>
+        </div>
+
+        <div class="rounded-2xl bg-byte-navy p-5 text-white">
+          <p class="font-mono text-[11px] tracking-[0.16em] text-lab-coral uppercase">
+            Nguyên tắc bảo mật
+          </p>
+          <p class="mt-2 text-sm leading-relaxed text-slate-300">
+            File tải về không chứa API key, token hay dữ liệu khách hàng. Mọi chỗ cần credential đều
+            được đánh dấu <span class="font-mono text-white">THAY_BANG_...</span> để bạn tự điền.
+          </p>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+          <p class="font-mono text-[11px] tracking-[0.16em] text-slate-gray uppercase">Stack</p>
+          <p class="mt-2 text-sm leading-relaxed text-slate-gray">
+            Astro + Tailwind CSS, xuất tĩnh và deploy trên Cloudflare Pages. Không framework JS phía
+            client; toàn bộ tương tác dùng HTML thuần hoặc vài dòng script nhỏ.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </section>
+</BaseLayout>

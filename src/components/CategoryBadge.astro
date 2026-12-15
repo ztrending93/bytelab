@@ -1,0 +1,45 @@
+---
+export interface Props {
+  category: 'n8n' | 'Make' | 'AI' | 'Python' | 'Automation';
+  size?: 'sm' | 'md';
+}
+
+const { category, size = 'md' } = Astro.props;
+
+const styles: Record<Props['category'], { classes: string; label: string }> = {
+  n8n: {
+    classes: 'bg-[#ffede7] text-[#b83a17] ring-[#ffc9b8]',
+    label: 'n8n',
+  },
+  Make: {
+    classes: 'bg-[#efe9ff] text-[#5b34b8] ring-[#d5c8ff]',
+    label: 'Make',
+  },
+  AI: {
+    classes: 'bg-[#e3f4ee] text-[#0f6b4d] ring-[#b7e3d3]',
+    label: 'AI',
+  },
+  Python: {
+    classes: 'bg-[#e6efff] text-[#174ea6] ring-[#c2d7fb]',
+    label: 'Python',
+  },
+  Automation: {
+    classes: 'bg-[#eef1f6] text-[#33415c] ring-[#d6dde9]',
+    label: 'Automation',
+  },
+};
+
+const style = styles[category];
+const sizing = size === 'sm' ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-xs';
+---
+
+<span
+  class:list={[
+    'inline-flex items-center gap-1.5 rounded-full font-mono font-medium tracking-wide uppercase ring-1 ring-inset',
+    style.classes,
+    sizing,
+  ]}
+>
+  <span class="size-1.5 rounded-full bg-current opacity-70" aria-hidden="true"></span>
+  {style.label}
+</span>

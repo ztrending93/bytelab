@@ -1,0 +1,99 @@
+---
+/**
+ * CodeCopy — khối code JetBrains Mono + nút Copy.
+ * Cách dùng trong MDX:
+ *
+ *   <CodeCopy lang="javascript" title="n8n/code-node.js">{`...code...`}</CodeCopy>
+ *
+ * Nội dung được truyền dạng string và output thô trong <pre>, không qua Shiki
+ * để giữ payload nhẹ. Thêm thuộc tính data-lang cho badge.
+ */
+export interface Props {
+  lang?: string;
+  title?: string;
+  class?: string;
+}
+
+const { lang = 'text', title, class: className } = Astro.props;
+const slotHtml = await Astro.slots.render('default');
+const slotText = slotHtml
+  .replace(/<[^>]*>/g, '')
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>')
+  .replace(/&amp;/g, '&')
+  .replace(/&quot;/g, '"')
+  .trim();
+const lineCount = slotText ? slotText.split('\n').length : 0;
+---
+
+<figure class:list={['not-prose group relative my-7', className]} data-code-block data-lang={lang}>
+  <div
+    class="overflow-hidden rounded-xl border border-slate-800 bg-[#0f172a] shadow-[0_16px_40px_-20px_rgb(15_23_42/0.6)]"
+  >
+    <figcaption
+      class="flex items-center justify-between gap-3 border-b border-white/10 bg-[#141d33] px-4 py-2.5"
+    >
+      <span class="flex min-w-0 items-center gap-2">
+        <span class="flex gap-1.5" aria-hidden="true">
+          <span class="size-2.5 rounded-full bg-[#ff5f57]/80"></span>
+          <span class="size-2.5 rounded-full bg-[#febc2e]/80"></span>
+          <span class="size-2.5 rounded-full bg-[#28c840]/80"></span>
+        </span>
+        <span class="truncate font-mono text-xs text-slate-400">
+          {title ?? `${lang} · ${lineCount} dòng`}
+        </span>
+      </span>
+      <button
+        type="button"
+        class="copy-btn inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/15 px-2.5 py-1 font-mono text-[11px] text-slate-300 transition hover:border-lab-coral/60 hover:text-white"
+        aria-label="Sao chép đoạn mã"
+      >
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="9" y="9" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="1.8"
+          ></rect>
+          <path
+            d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"></path>
+        </svg>
+        <span class="copy-label">Copy</span>
+      </button>
+    </figcaption>
+    <pre
+      class="overflow-x-auto px-4 py-4 font-mono text-[0.8125rem] leading-relaxed text-slate-100"><code
+        ><slot /></code></pre>
+  </div>
+</figure>
+
+<script>
+  function bindCopyButtons() {
+    document.querySelectorAll<HTMLElement>('[data-code-block]').forEach((block) => {
+      const btn = block.querySelector<HTMLButtonElement>('.copy-btn');
+      const code = block.querySelector('code');
+      if (!btn || !code || btn.dataset.bound === 'true') return;
+      btn.dataset.bound = 'true';
+
+      btn.addEventListener('click', async () => {
+        const label = btn.querySelector('.copy-label');
+        try {
+          await navigator.clipboard.writeText(code.textContent ?? '');
+          if (label) label.textContent = 'Đã copy';
+          btn.classList.add('border-[#28c840]/60', 'text-white');
+          setTimeout(() => {
+            if (label) label.textContent = 'Copy';
+            btn.classList.remove('border-[#28c840]/60', 'text-white');
+          }, 1800);
+        } catch {
+          if (label) label.textContent = 'Lỗi copy';
+          setTimeout(() => {
+            if (label) label.textContent = 'Copy';
+          }, 1800);
+        }
+      });
+    });
+  }
+
+  bindCopyButtons();
+  document.addEventListener('astro:page-load', bindCopyButtons);
+</script>

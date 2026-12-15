@@ -1,0 +1,131 @@
+---
+title: 'Cách giảm operations và xử lý lỗi kịch bản Make (Integromat)'
+description: 'Sáu kỹ thuật giảm số operations trong Make — nén bước, tránh lặp module, dùng aggregator — kèm cách đặt Break/Resume, retry và cảnh báo lỗi qua email.'
+quickAnswer: 'Make tính phí theo operations, nên mỗi module chạy trên mỗi bundle đều tốn tiền. Cách giảm hiệu quả nhất là gộp bước bằng router + aggregator, lọc dữ liệu ngay từ nguồn và tránh module lặp. Với kịch bản 6 bước xử lý 200 bản ghi, cách này giảm được 60–80% operations và chi phí tương ứng.'
+category: 'Make'
+publishedDate: 2026-01-22
+updatedDate: 2026-12-02
+featured: false
+difficulty: 'Trung cấp'
+tags: ['make', 'integromat', 'toi-uu-chi-phi', 'xu-ly-loi']
+faqs:
+  - question: 'Một operation trong Make được tính khi nào?'
+    answer: 'Mỗi lần một module xử lý thành công một bundle dữ liệu được tính là một operation. Module bị lỗi hoặc bị lọc bỏ trước khi chạy không tính. Đây là lý do lọc dữ liệu càng sớm trong kịch bản càng tiết kiệm — module phía sau không chạy với bản ghi đã bị loại.'
+  - question: 'Làm sao biết kịch bản đang tốn bao nhiêu operations?'
+    answer: 'Mở phần Operations trong màn hình kịch bản: Make hiển thị số operations theo từng module trong 30 ngày gần nhất. Module nào chiếm phần lớn là nơi cần tối ưu trước. Đừng tối ưu theo cảm giác.'
+  - question: 'Kịch bản lỗi giữa chừng thì có mất dữ liệu không?'
+    answer: 'Mặc định Make dừng và giữ trạng thái, cho phép Resume từ điểm lỗi sau khi sửa. Nếu bật Break và chọn "Allow storing incomplete executions", bạn có thể sửa cấu hình rồi chạy tiếp. Không bật, execution lỗi sẽ bị huỷ và dữ liệu của lần chạy đó không tự chạy lại.'
+  - question: 'Nên dùng router hay aggregator để giảm chi phí?'
+    answer: 'Router tách luồng và nhân số module được chạy; aggregator gom nhiều bundle thành một. Để giảm chi phí, aggregator thường là lựa chọn đúng: gom 100 bản ghi rồi gửi một request thay vì 100 request. Router chỉ nên dùng khi các nhánh thực sự cần xử lý khác nhau.'
+---
+
+## Vì sao hóa đơn Make tăng nhanh hơn tưởng tượng
+
+Một kịch bản 8 bước chạy hằng ngày với 50 bản ghi không tốn 8 operations, mà tốn khoảng **400**. Mỗi bản ghi đi qua mỗi module một lần. Khi số bundle tăng, chi phí tăng tuyến tính theo số bản ghi — không theo số lần chạy kịch bản.
+
+Ba nguồn lãng phí phổ biến:
+
+1. **Module lặp (Iterator) đặt quá sớm** — mọi module phía sau đều chạy lại cho từng item.
+2. **Lọc ở cuối thay vì ở đầu** — dữ liệu bị loại vẫn đi qua vài module.
+3. **Gọi API riêng lẻ cho từng bản ghi** — thay vì một request gộp.
+
+## Kỹ thuật 1 — Lọc ngay tại module nguồn
+
+Đặt filter ở module đọc dữ liệu, không đặt ở module đích:
+
+```text title="Filter đúng chỗ"
+❌ Google Sheets (Read 500 dòng) → Filter (bỏ 450 dòng) → Gửi email (50)
+✅ Google Sheets (Read 500 dòng, filter ở query) → Gửi email (50)
+```
+
+Với Google Sheets, dùng cột filter hoặc công thức `QUERY` trong sheet để chỉ trả về dòng cần thiết. Với CRM, dùng điều kiện trong search request.
+
+## Kỹ thuật 2 — Gom dữ liệu bằng Aggregator
+
+Thay vì gửi 100 email riêng, gom thành một bản tổng hợp:
+
+```text title="Trước và sau"
+❌ Iterator → Gửi email (100 operations ở module gửi + 100 ở iterator)
+✅ Iterator → Text Aggregator → Gửi email (1 operation ở module gửi)
+```
+
+Aggregator có sẵn cho text, array, JSON, numeric. Dùng nó bất cứ khi nào kết quả cuối là một thông báo tổng hợp.
+
+## Kỹ thuật 3 — Thay nhiều module bằng một HTTP request
+
+Nếu chỉ cần đọc/ghi dữ liệu từ một API, module **HTTP → Make a request** tốn 1 operation, trong khi chuỗi 3 module chuyên biệt tốn 3.
+
+```json title="Ví dụ gọi API gộp 3 bước"
+{
+  "url": "https://api.example.com/v1/orders",
+  "method": "POST",
+  "body": "{{toJSON(8.items)}}"
+}
+```
+
+Cách này đặc biệt hiệu quả với API hỗ trợ batch endpoint. Đọc tài liệu API trước khi giả định phải gọi từng bản ghi.
+
+## Kỹ thuật 4 — Dùng Router đúng mục đích
+
+Router không giảm chi phí, nó **nhân** chi phí vì mỗi nhánh chạy module riêng. Chỉ dùng router khi:
+
+- Các nhánh thực sự xử lý khác nhau (không phải chỉ khác tham số).
+- Số bản ghi đi vào mỗi nhánh nhỏ và đã được lọc trước.
+
+Nếu chỉ khác cấu hình, dùng một module với biểu thức có điều kiện thay vì hai nhánh.
+
+## Kỹ thuật 5 — Xử lý lỗi mà không tốn operations
+
+Đặt **Error handler** cho các module quan trọng, thay vì để kịch bản dừng:
+
+```text title="Cấu hình Error handler"
+Module → chuột phải → Add error handler
+  ├── Break          → dừng, cho Resume sau khi sửa
+  ├── Resume         → bỏ qua, chạy tiếp với bundle rỗng
+  ├── Ignore         → bỏ qua, tiếp tục với bundle hiện tại
+  └── Commit/ Rollback → dùng cho giao dịch nhiều bước
+```
+
+Chọn đúng loại quan trọng hơn việc có handler:
+
+| Tình huống | Handler nên dùng |
+| --- | --- |
+| API tạm thời lỗi (429, 500) | Break + bật retry |
+| Bản ghi thiếu trường bắt buộc | Resume (bỏ qua bản ghi đó) |
+| Lỗi cấu hình (sai token) | Break, để người vận hành sửa |
+| Ghi nhiều bước phải nhất quán | Rollback |
+
+## Kỹ thuật 6 — Retry có kiểm soát
+
+Với lỗi tạm thời, bật retry trong cấu hình module thay vì tự viết vòng lặp:
+
+- **Retry** ở tab Error handler, số lần 3, khoảng nghỉ 2–5 phút.
+- Chỉ retry lỗi HTTP 429/500/502/503. Retry lỗi 400/401 chỉ tốn operations mà không thành công.
+
+## Đo trước khi tối ưu
+
+Mở **Operations** trong kịch bản và xem 30 ngày gần nhất:
+
+```text title="Mẫu báo cáo cần đọc"
+Module              Operations    % tổng
+Read Sheet          12.400        41%
+Iterator            11.800        39%
+Send Email           1.200         4%
+HTTP Request           900         3%
+```
+
+Trong ví dụ trên, đọc sheet và iterator chiếm 80% chi phí. Tối ưu hai module này hiệu quả hơn nhiều so với tinh chỉnh module gửi email.
+
+## Lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Operations tăng gấp đôi sau khi thêm module | Module đặt sau iterator | Đưa module ra trước iterator hoặc gom bằng aggregator |
+| Kịch bản dừng giữa chừng, mất dữ liệu | Không bật "Store incomplete executions" | Bật trong Scenario settings |
+| Retry vô hạn | Không giới hạn số lần | Đặt max 3, kèm khoảng nghỉ |
+| Dữ liệu trùng khi Resume | Chạy lại module đã ghi trước đó | Dùng idempotency key hoặc kiểm tra tồn tại trước khi tạo |
+| Filter không hoạt động | Đặt filter trên nhánh sai | Kiểm tra filter thuộc module nào, không phải router |
+
+## Kết luận
+
+Với hầu hết kịch bản, 20% module chiếm 80% chi phí. Đọc báo cáo operations trước, lọc ở nguồn, gom bằng aggregator, rồi mới tính đến việc đổi gói. Nếu chi phí vẫn cao sau các bước này, đó là dấu hiệu nên chuyển sang n8n — nơi tính phí theo số lần chạy workflow thay vì theo bản ghi.

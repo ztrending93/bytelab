@@ -1,0 +1,7 @@
+# Cloudflare Pages — build cấu hình cho ByteLab
+# Dùng file này nếu deploy qua dashboard: chọn framework Astro, build bằng lệnh dưới.
+# Với Wrangler CLI: `npx wrangler pages deploy dist`
+
+name = "bytelab"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"

@@ -1,0 +1,139 @@
+---
+title: 'Hướng dẫn dùng Cloudflare Tunnel đưa công cụ nội bộ ra Internet an toàn'
+description: 'Đưa dashboard, n8n hay webhook nội bộ ra Internet mà không mở cổng router: cài cloudflared, tạo tunnel, gắn Access để xác thực — kèm cấu hình mẫu và cách kiểm tra.'
+quickAnswer: 'Cloudflare Tunnel tạo kết nối ra ngoài từ máy chủ của bạn tới Cloudflare, nên không cần mở cổng hay mua IP tĩnh. Cài cloudflared, tạo tunnel và route tới dịch vụ localhost, thêm Cloudflare Access để xác thực. Một tunnel cá nhân chạy ổn định với 512 MB RAM và mất khoảng 10 phút để thiết lập.'
+category: 'Automation'
+publishedDate: 2026-05-06
+updatedDate: 2026-12-05
+featured: true
+difficulty: 'Trung cấp'
+tags: ['cloudflare', 'tunnel', 'bao-mat', 'self-host', 'webhook']
+downloadUrl: '/downloads/cloudflared-config.yml'
+downloadLabel: 'cloudflared-config.yml'
+fileType: 'yml'
+faqs:
+  - question: 'Cloudflare Tunnel có miễn phí không?'
+    answer: 'Có. Tunnel nằm trong gói Cloudflare miễn phí cho tên miền của bạn, không giới hạn số tunnel ở mức dùng cá nhân. Cloudflare Access cho tối đa 50 người dùng miễn phí, đủ cho hầu hết nhóm nhỏ và doanh nghiệp vừa.'
+  - question: 'Tunnel khác gì so với mở port hoặc dùng VPN?'
+    answer: 'Mở port để lộ máy chủ trực tiếp ra quét cổng của Internet; VPN cần cài client cho từng người. Tunnel tạo kết nối chủ động từ trong ra ngoài, không có cổng nào mở, và thêm lớp xác thực tại biên của Cloudflare — phù hợp cả người dùng di động lẫn webhook từ dịch vụ bên thứ ba.'
+  - question: 'Có cần tên miền riêng không?'
+    answer: 'Có, để dùng named tunnel với domain. Nếu chỉ cần thử nhanh, quick tunnel miễn phí cho một URL ngẫu nhiên nhưng không ổn định và không gắn được Access. Với môi trường production, luôn dùng named tunnel với subdomain riêng.'
+  - question: 'Webhook từ bên thứ ba có gọi được vào tunnel không?'
+    answer: 'Có, nhưng phải bỏ qua Cloudflare Access cho đúng đường dẫn webhook, vì dịch vụ gọi tới không thể đăng nhập. Cách an toàn hơn là tạo một application Access riêng cho đường dẫn đó, dùng xác thực bằng service token hoặc kiểm tra chữ ký trong ứng dụng.'
+---
+
+## Vì sao không nên mở cổng router
+
+Mỗi cổng mở ra Internet là một bề mặt tấn công. Nếu bạn tự host n8n, Home Assistant hay dashboard nội bộ, việc mở port 5678 chỉ đơn giản là đợi bị quét. Cloudflare Tunnel đảo chiều mô hình: máy chủ của bạn **chủ động kết nối ra ngoài** tới Cloudflare, và người dùng truy cập qua tên miền của Cloudflare.
+
+Lợi ích trực tiếp:
+
+- Không cần mở cổng, không cần IP tĩnh.
+- Không cần chứng chỉ TLS riêng — Cloudflare cấp sẵn.
+- Gắn được lớp xác thực (Access) trước khi request chạm máy chủ.
+- Chặn được phần lớn bot quét tự động ngay ở biên.
+
+## Bước 1 — Cài cloudflared
+
+```bash title="Ubuntu/Debian"
+curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg \
+  | sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
+
+echo "deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] \
+https://pkg.cloudflare.com/cloudflared any main" \
+  | sudo tee /etc/apt/sources.list.d/cloudflared.list
+
+sudo apt update && sudo apt install -y cloudflared
+cloudflared --version
+```
+
+Windows có thể dùng `winget install --id Cloudflare.cloudflared`.
+
+## Bước 2 — Đăng nhập và tạo named tunnel
+
+```bash title="Tạo tunnel"
+cloudflared tunnel login          # mở trình duyệt, chọn domain
+cloudflared tunnel create bytelab-tools
+```
+
+Lệnh này tạo file credential trong `~/.cloudflared/<UUID>.json`. **Không commit file này** — nó là khóa truy cập tunnel.
+
+## Bước 3 — Cấu hình route
+
+Tạo `~/.cloudflared/config.yml`:
+
+```yaml title="config.yml"
+tunnel: bytelab-tools
+credentials-file: /home/ubuntu/.cloudflared/UUID.json
+
+ingress:
+  # API webhook công khai (bỏ qua Access riêng)
+  - hostname: hook.bytelab.vn
+    path: ^/webhook/.*
+    service: http://localhost:5678
+
+  # Dashboard nội bộ, bắt buộc đăng nhập
+  - hostname: tools.bytelab.vn
+    service: http://localhost:5678
+
+  # Bắt buộc có rule cuối
+  - service: http_status:404
+```
+
+Sau đó trỏ DNS:
+
+```bash title="Trỏ DNS về tunnel"
+cloudflared tunnel route dns bytelab-tools tools.bytelab.vn
+cloudflared tunnel route dns bytelab-tools hook.bytelab.vn
+```
+
+## Bước 4 — Chạy như service
+
+```bash title="Cài làm systemd service"
+sudo cloudflared service install
+sudo systemctl enable --now cloudflared
+sudo systemctl status cloudflared --no-pager
+```
+
+Kiểm tra kết nối:
+
+```bash title="Kiểm tra trạng thái tunnel"
+cloudflared tunnel info bytelab-tools
+curl -I https://tools.bytelab.vn/
+```
+
+## Bước 5 — Gắn Cloudflare Access
+
+Trong dashboard Cloudflare → **Zero Trust → Access → Applications**, tạo application self-hosted cho `tools.bytelab.vn`:
+
+1. Chọn **Add an application → Self-hosted**.
+2. Thêm policy `Allow` với điều kiện email thuộc domain của bạn, hoặc một danh sách email cụ thể.
+3. Bật **One-time PIN** nếu chưa có identity provider — cách nhanh nhất để bắt đầu.
+
+Với webhook `hook.bytelab.vn`, tạo policy `Bypass` cho đúng path `/webhook/*` **và** xác thực ở tầng ứng dụng bằng chữ ký hoặc token bí mật. Bỏ Access mà không có xác thực phía sau là lỗ hổng nghiêm trọng.
+
+## Kiến trúc nên dùng cho webhook
+
+| Luồng | Cấu hình |
+| --- | --- |
+| Dịch vụ bên thứ ba gọi vào | Tunnel + Access Bypass theo path + xác thực chữ ký |
+| Người dùng nội bộ | Tunnel + Access với email/IdP |
+| CI/CD tự động | Service Token của Cloudflare Access |
+| Thử nghiệm nhanh | Quick tunnel (không dùng production) |
+
+## Lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `502 Bad Gateway` | Dịch vụ local chưa chạy hoặc sai cổng | Kiểm tra `curl localhost:5678` trên máy chủ |
+| Tunnel tự dừng sau reboot | Chưa `systemctl enable` | `sudo systemctl enable --now cloudflared` |
+| Access chặn webhook | Policy áp cho toàn hostname | Tách app riêng theo path, đặt Bypass |
+| `1033` từ Cloudflare | Tunnel không kết nối được | `journalctl -u cloudflared -n 50` |
+| Credential lộ | Commit file JSON vào repo | Xoá tunnel, tạo lại, rotate credential |
+
+## Giới hạn cần biết
+
+- **Băng thông phụ thuộc mạng máy chủ** — máy chủ ở nhà với đường 50 Mbps sẽ giới hạn tốc độ cho mọi người dùng.
+- **Không thay thế được kiểm soát truy cập trong ứng dụng.** n8n vẫn cần mật khẩu riêng; Access chỉ là lớp ngoài.
+- **Tunnel không làm chậm đáng kể** — đo thực tế, độ trễ tăng 10–40 ms so với truy cập LAN, vì request đi qua node Cloudflare gần nhất.
+- **WebSocket hoạt động** nhưng cần `--protocol http2` nếu gặp lỗi kết nối không ổn định với QUIC.

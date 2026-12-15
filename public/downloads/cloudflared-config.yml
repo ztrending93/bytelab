@@ -1,0 +1,44 @@
+# cloudflared config mẫu — đi kèm bài:
+# /guides/cloudflare-tunnel-cong-cu-noi-bo/
+#
+# Đặt tại: ~/.cloudflared/config.yml (Linux) hoặc
+#          C:\Users\<you>\.cloudflared\config.yml (Windows)
+#
+# Thay <UUID> bằng ID tunnel do `cloudflared tunnel create` trả về.
+# KHÔNG commit file credential <UUID>.json vào git.
+
+tunnel: bytelab-tools
+credentials-file: /home/ubuntu/.cloudflared/<UUID>.json
+
+# Giữ kết nối ổn định qua NAT/firewall chặt
+protocol: http2
+
+ingress:
+  # 1) Webhook công khai — bỏ qua Access, xác thực bằng chữ ký ở tầng app
+  - hostname: hook.example.com
+    path: ^/webhook/.*
+    service: http://localhost:5678
+    originRequest:
+      connectTimeout: 30s
+      noTLSVerify: true
+
+  # 2) Dashboard nội bộ — bắt buộc đăng nhập qua Cloudflare Access
+  - hostname: tools.example.com
+    service: http://localhost:5678
+    originRequest:
+      connectTimeout: 30s
+      noTLSVerify: true
+
+  # 3) SSH nội bộ qua tunnel (tùy chọn)
+  # - hostname: ssh.example.com
+  #   service: ssh://localhost:22
+
+  # 4) Rule cuối bắt buộc — trả 404 cho hostname không khai báo
+  - service: http_status:404
+
+# Ghi log để debug
+loglevel: info
+logfile: /var/log/cloudflared.log
+
+# Chạy nhiều tunnel cùng lúc (tùy chọn)
+# metrics: localhost:20241

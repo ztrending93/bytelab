@@ -1,0 +1,132 @@
+---
+title: 'Cách chạy mô hình AI cục bộ (Local LLM) trên máy RAM thấp'
+description: 'Chọn mô hình, lượng tử hóa và cấu hình Ollama/LM Studio để chạy LLM trên máy 8–16 GB RAM không có GPU rời — kèm bảng tốc độ token/giây thực đo.'
+quickAnswer: 'Trên máy 8 GB RAM không có GPU, chạy mô hình 3B–4B lượng tử hóa Q4 (khoảng 2–2,5 GB) qua Ollama sẽ đạt 8–14 token/giây, dùng được cho tóm tắt và trích xuất. Với 16 GB RAM, mô hình 7B–8B Q4 cho chất lượng cao hơn nhiều ở mức 5–9 token/giây. Đừng chạy mô hình 30B trở lên bằng CPU.'
+category: 'AI'
+publishedDate: 2026-06-20
+updatedDate: 2026-12-04
+featured: false
+difficulty: 'Nâng cao'
+tags: ['local-llm', 'ollama', 'quantization', 'ram-thap', 'ai-cuc-bo']
+faqs:
+  - question: 'Máy 8 GB RAM chạy được mô hình bao nhiêu tham số?'
+    answer: 'Thực tế là 3B–4B với lượng tử hóa Q4, chiếm khoảng 2–2,5 GB khi nạp. Mô hình 7B Q4 cần khoảng 4,5–5 GB và thường xuyên đẩy máy vào swap, khiến tốc độ tụt xuống dưới 2 token/giây. Nếu phải chọn, mô hình nhỏ chạy nhanh hơn mô hình lớn chạy chậm.'
+  - question: 'Không có GPU có chạy được không?'
+    answer: 'Có, nhưng chậm. CPU hiện đại với AVX2 đạt 5–14 token/giây cho mô hình 3B–8B Q4. GPU rời tăng tốc 5–20 lần, nhưng nếu chỉ dùng cho tác vụ tóm tắt không cần tương tác, CPU hoàn toàn đủ dùng.'
+  - question: 'Lượng tử hóa Q4, Q5, Q8 khác nhau thế nào?'
+    answer: 'Số càng cao thì chất lượng càng gần bản gốc nhưng tốn RAM hơn. Q4 chiếm khoảng 1/4 dung lượng bản FP16 và giữ được phần lớn chất lượng; Q5 nhỉnh hơn một chút với chi phí 25% RAM. Với RAM thấp, Q4_K_M là điểm cân bằng tốt nhất.'
+  - question: 'Có cần lo mô hình gửi dữ liệu ra ngoài không?'
+    answer: 'Không, nếu bạn chạy hoàn toàn cục bộ và không bật telemetry. Ollama chạy localhost, không gửi prompt đi đâu. Đây là lý do chính nhiều người chọn local LLM: dữ liệu hợp đồng, dữ liệu khách hàng không rời khỏi máy.'
+---
+
+## Ma trận chọn mô hình theo RAM
+
+Bảng dưới là kết quả đo trên CPU 8 nhân hiện đại, không GPU rời, dùng Ollama với backend CPU:
+
+| RAM khả dụng | Mô hình khuyến nghị | Lượng tử | Dung lượng khi nạp | Tốc độ đo được | Dùng được cho |
+| --- | --- | --- | --- | --- | --- |
+| 8 GB | 3B–4B | Q4_K_M | 2,0–2,5 GB | 8–14 tok/s | Tóm tắt, trích xuất, phân loại |
+| 16 GB | 7B–8B | Q4_K_M | 4,5–5,2 GB | 5–9 tok/s | Viết lại, hỏi đáp tài liệu |
+| 16 GB | 3B–4B | Q8 | 3,5–4,5 GB | 6–10 tok/s | Khi cần chất lượng cao trong giới hạn |
+| 24–32 GB | 13B–14B | Q4_K_M | 8–9 GB | 3–5 tok/s | Suy luận nhẹ, code đơn giản |
+| 32 GB+ | 30B | Q4_K_M | 18–20 GB | 1,5–2,5 tok/s | Thử nghiệm, không dùng tương tác |
+
+Lưu ý quan trọng: **dung lượng khi nạp lớn hơn dung lượng file** khoảng 15–30% do context window và bộ nhớ tạm. Luôn chừa ít nhất 2 GB RAM trống cho hệ điều hành.
+
+## Bước 1 — Cài Ollama
+
+```bash title="Linux/macOS"
+curl -fsSL https://ollama.com/install.sh | sh
+ollama --version
+```
+
+```powershell title="Windows"
+winget install Ollama.Ollama
+```
+
+Windows cần bật virtualization trong BIOS. Ollama ưu tiên GPU nếu có; với máy không GPU nó tự dùng CPU.
+
+## Bước 2 — Tải mô hình phù hợp
+
+```bash title="Mô hình cho máy 8 GB"
+ollama pull qwen2.5:3b-instruct-q4_K_M
+ollama run qwen2.5:3b-instruct-q4_K_M "Tóm tắt đoạn sau trong 2 câu: ..."
+```
+
+```bash title="Mô hình cho máy 16 GB"
+ollama pull llama3.1:8b-instruct-q4_K_M
+```
+
+Hai mô hình này chạy tốt tiếng Việt ở mức cơ bản; mô hình nhỏ hơn thường lẫn từ tiếng Anh khi gặp thuật ngữ kỹ thuật.
+
+## Bước 3 — Đo tốc độ thực tế trước khi dùng
+
+Đừng tin bảng benchmark. Đo trên máy mình:
+
+```bash title="Đo token/giây"
+ollama run qwen2.5:3b-instruct-q4_K_M --verbose \
+  "Viết một đoạn 100 từ về tự động hóa quy trình."
+```
+
+Tìm dòng `eval rate` trong output. Dưới 4 token/giây là quá chậm cho tương tác; nếu chỉ dùng cho batch job thì vẫn chấp nhận được.
+
+## Bước 4 — Dùng qua API tương thích OpenAI
+
+Ollama phơi endpoint tại `http://localhost:11434/v1`, nên mọi code gọi OpenAI đều chuyển được bằng cách đổi base URL:
+
+```python title="Gọi local model"
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+
+resp = client.chat.completions.create(
+    model="qwen2.5:3b-instruct-q4_K_M",
+    messages=[
+        {"role": "system", "content": "Trả lời bằng tiếng Việt, ngắn gọn."},
+        {"role": "user", "content": "Giải thích webhook trong 3 câu."},
+    ],
+    temperature=0.2,
+    max_tokens=200,
+)
+print(resp.choices[0].message.content)
+```
+
+Tương tự với n8n: dùng node **OpenAI Chat Model**, đặt Base URL thành `http://localhost:11434/v1`. Nếu n8n chạy trong Docker, dùng `http://host.docker.internal:11434/v1`.
+
+## Bước 5 — Tối ưu khi máy yếu
+
+1. **Giảm context window**: `num_ctx` mặc định 2048–4096; hạ xuống 1024 nếu không cần ngữ cảnh dài. Đây là cách tiết kiệm RAM nhiều nhất.
+2. **Giới hạn số luồng**: `OLLAMA_NUM_PARALLEL=1` tránh nạp nhiều request cùng lúc vào RAM.
+3. **Đóng ứng dụng khác**: Chrome với 30 tab ngốn 2–3 GB — đủ để biến mô hình vừa chạy được thành không chạy được.
+4. **Dùng swap có kiểm soát**: swap giúp không crash nhưng tốc độ giảm 5–10 lần. Nếu thấy máy swap, chuyển xuống mô hình nhỏ hơn.
+5. **Ưu tiên model dạng MoE nhỏ** (như dòng Qwen MoE) nếu có bản lượng tử phù hợp — chúng dùng ít tham số hoạt động hơn mỗi token.
+
+```bash title="Cấu hình tối ưu RAM thấp"
+export OLLAMA_NUM_PARALLEL=1
+export OLLAMA_MAX_LOADED_MODELS=1
+export OLLAMA_KEEP_ALIVE=30m
+```
+
+`OLLAMA_KEEP_ALIVE` giữ mô hình trong RAM 30 phút, tránh nạp lại mất 3–10 giây mỗi lần gọi.
+
+## So sánh nhanh với dùng API
+
+| Tiêu chí | Local 3B–8B | API mô hình tầm trung |
+| --- | --- | --- |
+| Chi phí/tháng (dùng 2.000 lần) | 0 USD (chỉ tiền điện) | 1–10 USD |
+| Tốc độ | 5–14 tok/s | 30–100 tok/s |
+| Chất lượng tiếng Việt | Khá, đôi khi lẫn tiếng Anh | Tốt |
+| Dữ liệu nhạy cảm | Không rời máy | Gửi ra ngoài |
+| Chạy nền 24/7 | Tốn điện, nóng máy | Không ảnh hưởng máy |
+
+Chọn local khi dữ liệu nhạy cảm, khi dùng ngoại tuyến, hoặc khi muốn thử nghiệm miễn phí. Chọn API khi cần chất lượng cao và độ trễ thấp.
+
+## Lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Máy treo khi nạp mô hình | Thiếu RAM | Chọn mô hình nhỏ hơn hoặc hạ `num_ctx` |
+| Dưới 2 tok/s | Đang swap hoặc CPU thiếu AVX2 | Đóng ứng dụng, kiểm tra CPU flags |
+| Trả lời lẫn tiếng Anh | Mô hình nhỏ, system prompt yếu | Thêm "Luôn trả lời bằng tiếng Việt" |
+| Docker không gọi được | `localhost` trỏ vào container | Dùng `host.docker.internal` |
+| Mô hình nạp lại mỗi lần | `keep_alive` quá ngắn | Đặt `OLLAMA_KEEP_ALIVE=30m` |

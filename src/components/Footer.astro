@@ -1,0 +1,95 @@
+---
+import { site, categories } from '../site.config';
+import Logo from './Logo.astro';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-24 border-t border-slate-200 bg-white">
+  <div class="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="sm:col-span-2 lg:col-span-1">
+      <Logo size="lg" variant="lockup" />
+      <p class="mt-3 max-w-xs text-sm leading-relaxed text-slate-gray">
+        {site.tagline}. Tài nguyên kỹ thuật có số liệu kiểm chứng, file tải về được và quy trình
+        tái lập được.
+      </p>
+    </div>
+
+    <div>
+      <h2 class="font-mono text-[11px] tracking-[0.16em] text-slate-gray uppercase">Chuyên mục</h2>
+      <ul class="mt-4 space-y-2.5 text-sm">
+        {
+          categories.map((c) => (
+            <li>
+              <a
+                href={`/categories/${c.slug}`}
+                class="text-slate-gray transition-colors hover:text-lab-coral-dark"
+              >
+                {c.label} — {c.short}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <div>
+      <h2 class="font-mono text-[11px] tracking-[0.16em] text-slate-gray uppercase">Tài nguyên</h2>
+      <ul class="mt-4 space-y-2.5 text-sm">
+        <li>
+          <a href="/guides" class="text-slate-gray transition-colors hover:text-lab-coral-dark">
+            Tất cả hướng dẫn
+          </a>
+        </li>
+        <li>
+          <a href="/resources" class="text-slate-gray transition-colors hover:text-lab-coral-dark">
+            File workflow & script
+          </a>
+        </li>
+        <li>
+          <a href="/about" class="text-slate-gray transition-colors hover:text-lab-coral-dark">
+            Phương pháp kiểm chứng
+          </a>
+        </li>
+        <li>
+          <a href="/rss.xml" class="text-slate-gray transition-colors hover:text-lab-coral-dark">
+            RSS feed
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    <div>
+      <h2 class="font-mono text-[11px] tracking-[0.16em] text-slate-gray uppercase">Theo dõi</h2>
+      <ul class="mt-4 space-y-2.5 text-sm">
+        {
+          site.social.map((s) => (
+            <li>
+              <a
+                href={s.href}
+                rel="noopener noreferrer me"
+                target="_blank"
+                class="text-slate-gray transition-colors hover:text-lab-coral-dark"
+              >
+                {s.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="mt-6 text-xs leading-relaxed text-slate-gray/80">
+        Nội dung được cập nhật định kỳ 3–6 tháng/lần. Mọi bài có ghi rõ ngày xuất bản và lần cập
+        nhật gần nhất.
+      </p>
+    </div>
+  </div>
+
+  <div class="border-t border-slate-200/80">
+    <div
+      class="container-page flex flex-col gap-2 py-6 text-xs text-slate-gray sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p>© {year} ByteLab. Nội dung được chia sẻ cho mục đích học tập.</p>
+      <p class="font-mono">Built with Astro · Deployed on Cloudflare Pages</p>
+    </div>
+  </div>
+</footer>

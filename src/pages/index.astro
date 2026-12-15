@@ -1,0 +1,364 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import GuideCard from '../components/GuideCard.astro';
+import AdSlot from '../components/AdSlot.astro';
+import { site, categories } from '../site.config';
+import { getFeaturedGuides, getGuides, formatDate } from '../lib/guides';
+import { resources } from '../data/resources';
+
+const featured = await getFeaturedGuides(3);
+const allGuides = await getGuides();
+const latest = allGuides.filter((g) => !featured.some((f) => f.id === g.id)).slice(0, 4);
+const totalGuides = allGuides.length;
+const lastUpdate = allGuides[0]?.data.updatedDate ?? new Date();
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: `${site.name} — ${site.tagline}`,
+  description: site.description,
+  url: site.url,
+  isPartOf: { '@id': `${site.url}/#website` },
+  about: categories.map((c) => c.label),
+});
+
+const stats = [
+  { value: `${totalGuides}`, label: 'hướng dẫn đã kiểm thử' },
+  { value: `${resources.length}`, label: 'file tải về miễn phí' },
+  { value: '3–6', label: 'tháng/lần rà soát' },
+  { value: '0', label: 'khóa học bán kèm' },
+];
+---
+
+<BaseLayout
+  title="Automation & AI thực chiến"
+  fullTitle="ByteLab — Tự động hóa quy trình & Ứng dụng AI thực chiến"
+  description={site.description}
+  jsonLd={jsonLd}
+>
+  <!-- ================= HERO ================= -->
+  <section class="relative overflow-hidden border-b border-slate-200 bg-white">
+    <div
+      class="pointer-events-none absolute inset-0 opacity-[0.35]"
+      style="background-image: linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(ellipse 80% 60% at 70% 0%, #000, transparent 75%);"
+      aria-hidden="true"
+    >
+    </div>
+
+    <div class="container-page relative grid gap-12 py-14 md:py-20 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+      <div>
+        <p
+          class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-3 py-1.5 font-mono text-[11px] tracking-wide text-slate-gray"
+        >
+          <span class="relative flex size-2">
+            <span class="absolute inline-flex size-full animate-ping rounded-full bg-[#28c840] opacity-60"
+            ></span>
+            <span class="relative inline-flex size-2 rounded-full bg-[#28c840]"></span>
+          </span>
+          Cập nhật tháng 12/2026 · Kiểm thử trên máy thật
+        </p>
+
+        <h1
+          class="mt-5 font-heading text-[2.3rem] leading-[1.08] font-bold text-byte-navy sm:text-[3rem] lg:text-[3.4rem]"
+        >
+          Tự động hóa quy trình,
+          <span class="relative inline-block">
+            <span class="relative z-10">có số liệu</span>
+            <span
+              class="absolute inset-x-0 bottom-1 z-0 h-3 -rotate-1 bg-lab-coral/25 sm:bottom-2 sm:h-4"
+              aria-hidden="true"></span>
+          </span>
+          <br class="hidden sm:block" /> thay vì lời hứa.
+        </h1>
+
+        <p class="mt-5 max-w-xl text-[1.05rem] leading-relaxed text-slate-gray">
+          ByteLab viết hướng dẫn về <strong class="font-semibold text-byte-navy">n8n, Make, Python và
+          AI API</strong> dựa trên workflow chạy thật: có thời gian đo được, chi phí tính bằng số, và
+          file cấu hình tải về được ngay bên dưới mỗi bài.
+        </p>
+
+        <div class="mt-7 flex flex-wrap items-center gap-3">
+          <a
+            href="/guides"
+            class="inline-flex items-center gap-2 rounded-xl bg-byte-navy px-5 py-3 text-sm font-semibold text-white shadow-lift transition hover:bg-byte-navy-soft"
+          >
+            Xem hướng dẫn
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M5 12h14m0 0-5.5-5.5M19 12l-5.5 5.5"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"></path>
+            </svg>
+          </a>
+          <a
+            href="/resources"
+            class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-byte-navy transition hover:border-byte-navy/40 hover:bg-slate-50"
+          >
+            Tải workflow mẫu
+          </a>
+        </div>
+
+        <dl class="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {
+            stats.map((s) => (
+              <div class="rounded-xl border border-slate-200/80 bg-white/70 px-3 py-3">
+                <dt class="font-heading text-2xl font-bold text-byte-navy tabular">{s.value}</dt>
+                <dd class="mt-0.5 text-[11px] leading-snug text-slate-gray">{s.label}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+
+      <!-- Terminal minh họa (thuần HTML/CSS, không JS) -->
+      <div class="relative hidden lg:block" aria-hidden="true">
+        <div
+          class="absolute -inset-6 rounded-[2rem] bg-lab-coral/10 blur-2xl"
+        >
+        </div>
+        <div
+          class="relative rotate-[0.6deg] overflow-hidden rounded-2xl border border-slate-800 bg-[#0f172a] shadow-[0_40px_80px_-30px_rgb(15_23_42/0.55)]"
+        >
+          <div class="flex items-center gap-2 border-b border-white/10 px-4 py-3">
+            <span class="size-2.5 rounded-full bg-[#ff5f57]/90"></span>
+            <span class="size-2.5 rounded-full bg-[#febc2e]/90"></span>
+            <span class="size-2.5 rounded-full bg-[#28c840]/90"></span>
+            <span class="ml-2 font-mono text-[11px] text-slate-400">workflow.json — n8n</span>
+          </div>
+          <pre
+            class="overflow-x-auto p-5 font-mono text-[12px] leading-relaxed text-slate-300"
+            set:html={`<span class="text-slate-500">// 1. Webhook → AI phân loại → ghi Sheet</span>
+&#123; <span class="text-[#7dd3fc]">"nodes"</span>: [
+  &#123; <span class="text-[#7dd3fc]">"name"</span>: <span class="text-[#fda4af]">"Webhook"</span>,
+    <span class="text-[#7dd3fc]">"type"</span>: <span class="text-[#fda4af]">"n8n-nodes-base.webhook"</span> &#125;,
+  &#123; <span class="text-[#7dd3fc]">"name"</span>: <span class="text-[#fda4af]">"Phân loại"</span>,
+    <span class="text-[#7dd3fc]">"type"</span>: <span class="text-[#fda4af]">"@n8n/n8n-nodes-langchain.agent"</span> &#125;,
+  &#123; <span class="text-[#7dd3fc]">"name"</span>: <span class="text-[#fda4af]">"Google Sheets"</span>,
+    <span class="text-[#7dd3fc]">"type"</span>: <span class="text-[#fda4af]">"n8n-nodes-base.googleSheets"</span> &#125;
+] &#125;`}
+          ></pre>
+          <div
+            class="flex items-center justify-between border-t border-white/10 bg-[#141d33] px-4 py-2.5 font-mono text-[11px]"
+          >
+            <span class="text-[#28c840]">✓ Import thành công</span>
+            <span class="text-slate-400">12.4s / lần chạy</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CATEGORIES ================= -->
+  <section aria-labelledby="categories" class="container-page pt-14">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="font-mono text-[11px] tracking-[0.18em] text-lab-coral-dark uppercase">
+          Chuyên mục
+        </p>
+        <h2 id="categories" class="mt-2 font-heading text-2xl font-bold text-byte-navy md:text-3xl">
+          Chọn đúng công cụ trước khi viết dòng đầu tiên
+        </h2>
+      </div>
+      <a href="/guides" class="text-sm font-semibold text-lab-coral-dark hover:underline">
+        Tất cả hướng dẫn →
+      </a>
+    </div>
+
+    <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      {
+        categories.map((c) => (
+          <a
+            href={`/categories/${c.slug}/`}
+            class="group rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:border-lab-coral/40 hover:shadow-lift"
+          >
+            <span class="font-mono text-[11px] tracking-wide text-slate-gray uppercase">
+              /{c.slug}
+            </span>
+            <p class="mt-3 font-heading text-lg font-bold text-byte-navy group-hover:text-lab-coral-dark">
+              {c.label}
+            </p>
+            <p class="mt-1 text-[13px] leading-relaxed text-slate-gray">{c.short}</p>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+
+  <AdSlot position="landing" format="leaderboard" class="mt-10" />
+
+  <!-- ================= FEATURED ================= -->
+  <section aria-labelledby="featured" class="container-page pt-8">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="font-mono text-[11px] tracking-[0.18em] text-lab-coral-dark uppercase">
+          Nổi bật
+        </p>
+        <h2 id="featured" class="mt-2 font-heading text-2xl font-bold text-byte-navy md:text-3xl">
+          Bắt đầu từ bài trụ cột
+        </h2>
+      </div>
+      <p class="max-w-sm text-sm text-slate-gray">
+        Bài trụ cột được rà soát lại mỗi 3–6 tháng, có bảng so sánh định lượng và cập nhật giá thực tế.
+      </p>
+    </div>
+
+    <div class="mt-6 grid gap-6 md:grid-cols-2">
+      {
+        featured[0] && (
+          <div class="md:col-span-2">
+            <GuideCard entry={featured[0]} variant="featured" />
+          </div>
+        )
+      }
+      {featured.slice(1).map((entry) => <GuideCard entry={entry} />)}
+    </div>
+  </section>
+
+  <!-- ================= WHY / METHOD ================= -->
+  <section class="mt-16 border-y border-slate-200 bg-white">
+    <div class="container-page grid gap-10 py-14 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+      <div>
+        <p class="font-mono text-[11px] tracking-[0.18em] text-lab-coral-dark uppercase">
+          Phương pháp
+        </p>
+        <h2 class="mt-2 font-heading text-2xl font-bold text-byte-navy md:text-3xl">
+          Mỗi con số đều có cách tái lập
+        </h2>
+        <p class="mt-3 text-[0.95rem] leading-relaxed text-slate-gray">
+          ByteLab không viết bài từ cảm nhận. Mọi tuyên bố về tốc độ, chi phí hay giới hạn đều đi kèm
+          điều kiện đo cụ thể để bạn tự kiểm tra trên máy mình.
+        </p>
+        <a
+          href="/about"
+          class="mt-4 inline-flex text-sm font-semibold text-lab-coral-dark hover:underline"
+        >
+          Đọc tiêu chuẩn nội dung →
+        </a>
+      </div>
+
+      <ul class="grid gap-4 sm:grid-cols-2">
+        {
+          [
+            {
+              n: '01',
+              t: 'Hộp đáp án 40–60 từ',
+              d: 'Định dạng dễ được trích dẫn bởi công cụ tìm kiếm AI, luôn nằm ngay dưới tiêu đề.',
+            },
+            {
+              n: '02',
+              t: 'Workflow chạy thật',
+              d: 'File .json/.py tải về được, import hoặc chạy ngay không cần sửa logic.',
+            },
+            {
+              n: '03',
+              t: 'Bảng so sánh định lượng',
+              d: 'Giá, số execution, độ trễ — ghi rõ thời điểm và nguồn kiểm chứng.',
+            },
+            {
+              n: '04',
+              t: 'Rà soát 3–6 tháng',
+              d: 'Bài cũ được cập nhật khi API, bảng giá hoặc giới hạn gói thay đổi.',
+            },
+          ].map((item) => (
+            <li class="rounded-2xl border border-slate-200 bg-off-white p-5">
+              <span class="font-mono text-xs font-semibold text-lab-coral">{item.n}</span>
+              <p class="mt-2 font-heading text-[0.95rem] font-bold text-byte-navy">{item.t}</p>
+              <p class="mt-1 text-[13px] leading-relaxed text-slate-gray">{item.d}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= LATEST ================= -->
+  <section aria-labelledby="latest" class="container-page pt-14">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="font-mono text-[11px] tracking-[0.18em] text-lab-coral-dark uppercase">
+          Mới cập nhật
+        </p>
+        <h2 id="latest" class="mt-2 font-heading text-2xl font-bold text-byte-navy md:text-3xl">
+          Hướng dẫn vừa rà soát
+        </h2>
+      </div>
+      <a href="/guides" class="text-sm font-semibold text-lab-coral-dark hover:underline">
+        Xem tất cả →
+      </a>
+    </div>
+
+    <div class="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+      {
+        latest.map((entry) => (
+          <GuideCard entry={entry} />
+        ))
+      }
+    </div>
+
+    <p class="mt-4 font-mono text-[11px] text-slate-gray">
+      Cập nhật gần nhất: {formatDate(lastUpdate)}
+    </p>
+  </section>
+
+  <!-- ================= RESOURCES CTA ================= -->
+  <section class="container-page mt-16">
+    <div
+      class="relative overflow-hidden rounded-3xl bg-byte-navy px-6 py-12 text-white sm:px-12"
+    >
+      <div
+        class="pointer-events-none absolute inset-0 opacity-20"
+        style="background-image: radial-gradient(circle at 1px 1px, #FF6843 1px, transparent 0); background-size: 22px 22px;"
+        aria-hidden="true"
+      >
+      </div>
+      <div class="relative grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+        <div>
+          <p class="font-mono text-[11px] tracking-[0.18em] text-lab-coral uppercase">
+            Thư viện tài nguyên
+          </p>
+          <h2 class="mt-3 max-w-xl font-heading text-2xl leading-tight font-bold md:text-3xl">
+            Workflow JSON, script Python và bảng tính mẫu — tải về, dùng luôn.
+          </h2>
+          <p class="mt-3 max-w-lg text-[0.95rem] leading-relaxed text-slate-300">
+            Mỗi file đều đi kèm bài hướng dẫn chi tiết về cách import, cách sửa credential và cách
+            kiểm tra kết quả.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-3 lg:justify-end">
+          <a
+            href="/resources"
+            class="inline-flex items-center gap-2 rounded-xl bg-lab-coral px-5 py-3 text-sm font-semibold text-white transition hover:bg-lab-coral-dark"
+          >
+            Mở thư viện
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M5 12h14m0 0-5.5-5.5M19 12l-5.5 5.5"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"></path>
+            </svg>
+          </a>
+          <a
+            href="/guides/so-sanh-n8n-va-make/"
+            class="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+          >
+            Đọc bài so sánh
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= AFFILIATE DISCLOSURE ================= -->
+  <section class="container-page mt-10">
+    <p class="mx-auto max-w-3xl text-center text-xs leading-relaxed text-slate-gray">
+      <strong class="font-semibold text-byte-navy">Minh bạch:</strong> một số liên kết tới n8n Cloud, Make
+      hoặc nhà cung cấp AI API là liên kết affiliate. ByteLab chỉ giới thiệu công cụ đã dùng trong bài
+      kiểm thử và không nhận tiền để thay đổi kết luận kỹ thuật.
+      <a href="/about" class="underline hover:text-lab-coral-dark">Chi tiết</a>.
+    </p>
+  </section>
+</BaseLayout>

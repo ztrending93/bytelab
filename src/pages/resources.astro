@@ -1,0 +1,107 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ResourceCard from '../components/ResourceCard.astro';
+import CategoryBadge from '../components/CategoryBadge.astro';
+import AdSlot from '../components/AdSlot.astro';
+import { site } from '../site.config';
+import { resources } from '../data/resources';
+import { formatDateLong } from '../lib/guides';
+
+const byCategory = ['n8n', 'Make', 'AI', 'Python', 'Automation'] as const;
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Tài nguyên — workflow, script & template | ByteLab',
+  description:
+    'Thư viện file tải về miễn phí: workflow n8n, script Python, prompt AI và template báo cáo, mỗi file đi kèm bài hướng dẫn chi tiết.',
+  url: `${site.url}/resources/`,
+  isPartOf: { '@id': `${site.url}/#website` },
+  hasPart: resources.map((r) => ({
+    '@type': 'DigitalDocument',
+    name: r.title,
+    description: r.description,
+    encodingFormat: r.url.endsWith('.json') ? 'application/json' : 'text/plain',
+    url: `${site.url}${r.url}`,
+    dateModified: r.updated,
+  })),
+});
+---
+
+<BaseLayout
+  title="Tài nguyên tải về"
+  description="Workflow n8n (.json), script Python (.py) và prompt AI (.txt) tải về miễn phí — không cần đăng ký, kèm bài hướng dẫn cách dùng."
+  jsonLd={jsonLd}
+>
+  <header class="border-b border-slate-200 bg-white">
+    <div class="container-page py-12 md:py-16">
+      <p class="font-mono text-[11px] tracking-[0.18em] text-lab-coral-dark uppercase">
+        Thư viện tài nguyên · {resources.length} file
+      </p>
+      <h1 class="mt-3 max-w-3xl font-heading text-[2.1rem] leading-tight font-bold text-byte-navy md:text-[2.75rem]">
+        Tải về, import, chạy trong vài phút
+      </h1>
+      <p class="mt-4 max-w-2xl text-[1.02rem] leading-relaxed text-slate-gray">
+        Tất cả file đều miễn phí, không cần đăng ký và không có giới hạn lượt tải. Mỗi tài nguyên có
+        bài viết hướng dẫn kèm theo — nên đọc phần “Cài đặt credential” trước khi chạy.
+      </p>
+
+      <aside
+        class="mt-7 max-w-2xl rounded-xl border-l-4 border-lab-coral bg-[#fff5f2] px-5 py-4 text-sm leading-relaxed text-byte-navy"
+      >
+        <strong class="font-semibold">Lưu ý bảo mật:</strong> các file workflow/script không chứa API key
+        hay token. Bạn phải tự tạo credential trong n8n hoặc đặt biến môi trường trước khi chạy.
+      </aside>
+    </div>
+  </header>
+
+  <section class="container-page py-10">
+    {
+      byCategory.map((cat) => {
+        const items = resources.filter((r) => r.category === cat);
+        if (items.length === 0) return null;
+        return (
+          <div class="mb-12">
+            <div class="flex items-center gap-3">
+              <CategoryBadge category={cat} />
+              <span class="font-mono text-[11px] text-slate-gray">{items.length} file</span>
+            </div>
+            <div class="mt-4 grid gap-4">
+              {items.map((r) => (
+                <div class="space-y-2">
+                  <ResourceCard
+                    url={r.url}
+                    label={r.title}
+                    description={r.description}
+                  />
+                  {r.guideSlug && (
+                    <p class="pl-1 text-xs text-slate-gray">
+                      Hướng dẫn:{" "}
+                      <a
+                        href={`/guides/${r.guideSlug}/`}
+                        class="font-medium text-lab-coral-dark underline decoration-1 underline-offset-2"
+                      >
+                        {r.guideTitle}
+                      </a>{" "}
+                      <span class="font-mono">· cập nhật {formatDateLong(new Date(r.updated))}</span>
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })
+    }
+
+    <p class="rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-relaxed text-slate-gray">
+      Bạn cần một file cho tình huống khác? ByteLab ưu tiên viết hướng dẫn cho các tác vụ được hỏi
+      nhiều nhất — mô tả workflow của bạn qua email
+      <a href={`mailto:${site.email}`} class="font-medium text-lab-coral-dark underline">
+        {site.email}
+      </a>.
+    </p>
+  </section>
+
+  <AdSlot position="landing" format="leaderboard" />
+</BaseLayout>

@@ -1,0 +1,134 @@
+---
+title: 'Cách dùng Python + AI tự động hóa tổng hợp và đổi tên file hàng loạt'
+description: 'Script Python đổi tên hàng loạt file theo nội dung bằng heuristic hoặc AI, có chế độ dry-run, chống ghi đè và log hoàn tác — kèm file .py chạy được ngay.'
+quickAnswer: 'Dùng script Python đọc metadata và phần đầu nội dung file, tạo tên mới dạng kebab-case, kiểm tra trùng trước khi đổi và ghi log CSV để hoàn tác. Với 500 file PDF/ảnh, bước quét mất khoảng 2 giây; nếu bật AI để đặt tên, thời gian tăng lên khoảng 60–90 giây do giới hạn tốc độ API.'
+category: 'Python'
+publishedDate: 2025-12-02
+updatedDate: 2026-12-08
+featured: false
+difficulty: 'Cơ bản'
+tags: ['python', 'doi-ten-file', 'ai', 'tu-dong-hoa']
+downloadUrl: '/downloads/batch-rename-ai.py'
+downloadLabel: 'batch-rename-ai.py'
+fileType: 'py'
+fileSize: '6.1 KB'
+faqs:
+  - question: 'Script có xóa hay ghi đè file không?'
+    answer: 'Không. Script chỉ đổi tên, không bao giờ xóa. Nếu tên đích đã tồn tại, nó tự thêm hậu tố _1, _2 để tránh ghi đè. Mỗi lần chạy ghi một file log CSV để bạn hoàn tác hoàn toàn bằng --undo-file.'
+  - question: 'Có cần gửi file lên API AI không?'
+    answer: 'Không bắt buộc. Mặc định script chạy ở chế độ heuristic — chỉ đọc phần đầu của file text/CSV/Markdown trên máy. AI chỉ được gọi khi bạn chủ động thêm --provider openai, và khi đó chỉ metadata cùng tối đa 800 ký tự đầu được gửi đi.'
+  - question: 'Script hỗ trợ định dạng file nào?'
+    answer: 'Hiện hỗ trợ pdf, png, jpg, jpeg, txt, md, docx, xlsx và csv. Với PDF và ảnh, script dùng tên gốc và ngày sửa đổi làm cơ sở; muốn đọc nội dung PDF cần thêm thư viện như pypdf và sửa hàm read_text_preview.'
+---
+
+## Vì sao nên kiểm tra khô (dry-run) trước
+
+Đổi tên hàng loạt là thao tác khó hoàn tác nhất trong các tác vụ tự động hóa file. Một lỗi logic có thể biến 2.000 file thành tên vô nghĩa trong vài giây. Vì vậy script đi kèm được thiết kế theo nguyên tắc:
+
+1. **Mặc định chỉ in kế hoạch** — không đụng vào file.
+2. **Luôn ghi log CSV** trước khi đổi tên thật.
+3. **Không ghi đè**: tên trùng được thêm `_1`, `_2`.
+4. **Có lệnh hoàn tác** đọc lại log.
+
+## Bước 1 — Cài đặt
+
+Script chỉ dùng thư viện chuẩn. Nếu muốn dùng AI, cài thêm SDK:
+
+```bash title="Cài đặt"
+# Chỉ chạy heuristic (không cần cài gì)
+python batch-rename-ai.py ./inbox --dry-run
+
+# Nếu muốn dùng AI đặt tên
+pip install openai
+export OPENAI_API_KEY="sk-..."
+```
+
+Yêu cầu Python 3.11 trở lên (dùng cú pháp type hint `|` và `list[str]`).
+
+## Bước 2 — Chạy thử và đọc bảng kế hoạch
+
+```bash title="Dry-run"
+python batch-rename-ai.py ./inbox --dry-run
+```
+
+Kết quả in ra dạng bảng:
+
+```text
+NGUỒN                                    → ĐÍCH                                    TIN CẬY  PHƯƠNG PHÁP
+--------------------------------------------------------------------------------------------------------------
+hop-dong-thang-11.pdf                    → hop-dong-thang-11.pdf                       0.20  heuristic:fallback
+bien-ban-hop-2026-11-28.txt              → bien-ban-hop-2026-11-28                     0.55  heuristic:first-line
+```
+
+Cột **TIN CẬY** dưới 0.3 nghĩa là script không đủ thông tin để đặt tên có ý nghĩa; nó sẽ ghép thêm 4 ký tự hash để tránh trùng.
+
+## Bước 3 — Cách script chọn tên
+
+Hàm `heuristic_name` xử lý theo thứ tự:
+
+1. Nếu file là `.txt`, `.md` hoặc `.csv` và dòng đầu dài 8–120 ký tự → dùng dòng đầu.
+2. Ngược lại, dùng tên gốc + ngày sửa đổi `YYYYMMDD`.
+3. Luôn chuyển tiếng Việt có dấu sang ASCII không dấu.
+
+Hàm `slugify` là phần quan trọng nhất:
+
+```python title="Chuẩn hóa tiếng Việt"
+def slugify(text: str) -> str:
+    text = unicodedata.normalize("NFD", text)
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    text = text.replace("đ", "d").replace("Đ", "D")
+    text = text.lower()
+    text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    return text[:MAX_BASE_LEN].strip("-")
+```
+
+Lưu ý: `unicodedata.normalize("NFD")` tách dấu khỏi ký tự gốc, nhưng **chữ `đ` của tiếng Việt không bị tách** — phải replace thủ công, nếu không tên file sẽ chứa ký tự lạ.
+
+## Bước 4 — Bật AI đặt tên
+
+```bash title="Dry-run với AI"
+python batch-rename-ai.py ./inbox --dry-run --provider openai
+```
+
+Script gửi cho AI: tên gốc, loại file và tối đa 800 ký tự đầu của nội dung. Prompt yêu cầu trả về đúng một tên kebab-case, tối đa 8 từ.
+
+Với 500 file, chi phí thực tế khoảng **0,04 USD** ở mô hình nhỏ (mỗi request ~250 token vào, 10 token ra). Thời gian chạy 60–90 giây do giới hạn tốc độ API.
+
+> Cảnh báo: với file chứa dữ liệu nhạy cảm (hợp đồng, thông tin khách hàng), hãy dùng heuristic thuần trên máy thay vì gửi nội dung ra API bên ngoài.
+
+## Bước 5 — Thực hiện và hoàn tác
+
+```bash title="Đổi tên thật"
+python batch-rename-ai.py ./inbox --apply
+```
+
+Script ghi `rename-log-YYYYMMDD-HHMMSS.csv` trong cùng thư mục, rồi mới đổi tên từng file.
+
+Nếu phát hiện sai, hoàn tác:
+
+```bash title="Hoàn tác"
+python batch-rename-ai.py --undo-file rename-log-20261208-101500.csv
+```
+
+Lệnh hoàn tác duyệt log theo thứ tự ngược, chỉ đổi lại khi file đích còn tồn tại và tên cũ chưa bị chiếm.
+
+## Kiểm thử trên thư mục mẫu
+
+Trước khi chạy trên dữ liệu thật, tạo thư mục thử 10 file:
+
+```bash title="Tạo dữ liệu thử"
+mkdir -p ./test-inbox
+for i in 1 2 3; do
+  printf "Bien ban hop thang %s\nNoi dung..." "$i" > "./test-inbox/bien-ban-$i.txt"
+done
+python batch-rename-ai.py ./test-inbox --dry-run
+```
+
+Nếu bảng kế hoạch hiển thị đúng, chuyển sang `--apply` trên thư mục test, sau đó mới dùng thư mục thật.
+
+## Những giới hạn cần biết
+
+- **Không đọc được nội dung PDF/ảnh** nếu không thêm thư viện OCR. Với ảnh hoá đơn, cần Tesseract hoặc API OCR.
+- **Không xử lý thư mục con** trong phiên bản này — chạy tuần tự cho từng thư mục.
+- **Tên file giới hạn 90 ký tự** để tránh lỗi đường dẫn trên Windows (giới hạn 260 ký tự).
+- **Không phát hiện file trùng nội dung** — chỉ tránh trùng tên. Muốn dọn trùng thật, so sánh `file_digest`.

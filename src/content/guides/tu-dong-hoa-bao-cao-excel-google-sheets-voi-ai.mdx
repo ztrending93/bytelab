@@ -1,0 +1,190 @@
+---
+title: 'Cách tự động hóa báo cáo Excel/Google Sheets bằng AI (workflow n8n)'
+description: 'Dựng workflow n8n tự động đọc Google Sheets, dùng AI phát hiện bất thường, viết nhận xét và gửi báo cáo Telegram trong 12 phút — kèm file JSON import sẵn.'
+quickAnswer: 'Dùng n8n nối Google Sheets với một node AI để đọc dữ liệu bán hàng, tính chỉ số thay đổi so với kỳ trước, rồi để AI viết phần nhận xét bằng tiếng Việt. Mỗi sáng workflow chạy tự động, ghi báo cáo vào sheet mới và gửi tóm tắt qua Telegram trong khoảng 12 giây.'
+category: 'n8n'
+publishedDate: 2025-11-25
+updatedDate: 2026-12-10
+featured: true
+difficulty: 'Trung cấp'
+tags: ['n8n', 'google-sheets', 'bao-cao', 'openai', 'telegram']
+downloadUrl: '/downloads/n8n-workflow-bao-cao-ai.json'
+downloadLabel: 'n8n-workflow-bao-cao-ai.json'
+fileType: 'json'
+fileSize: '9.4 KB'
+faqs:
+  - question: 'Workflow này dùng AI nào và tốn bao nhiêu tiền mỗi tháng?'
+    answer: 'Workflow mẫu dùng node OpenAI Chat Model nhưng đổi sang Gemini, Claude hoặc mô hình local đều được. Với một báo cáo mỗi ngày, khoảng 30 lần chạy/tháng và prompt ~1.500 token, chi phí thường dưới 0,30 USD/tháng ở mô hình tầm trung.'
+  - question: 'Tôi không dùng Google Sheets mà dùng Excel trên máy thì sao?'
+    answer: 'Có hai cách. Cách 1: lưu file Excel lên OneDrive và dùng node Microsoft Excel 365. Cách 2: giữ Excel gốc, xuất CSV tự động bằng một script nhỏ rồi để n8n đọc file CSV qua node Read Binary File hoặc FTP/SFTP.'
+  - question: 'Làm sao tránh AI bịa số liệu trong nhận xét?'
+    answer: 'Không cho AI tự tính toán. Hãy tính sẵn doanh thu, phần trăm thay đổi, top 3 sản phẩm bằng node Code, sau đó chỉ đưa các con số đã tính vào prompt và yêu cầu AI diễn giải. Cách này loại bỏ gần như toàn bộ lỗi số học.'
+  - question: 'Workflow có chạy được khi máy tính tắt không?'
+    answer: 'Có, nếu n8n chạy trên VPS hoặc n8n Cloud. Nếu chạy n8n trên máy cá nhân bằng Docker, workflow chỉ chạy khi máy bật và container đang hoạt động — đây là lỗi phổ biến khiến báo cáo sáng bị lỡ.'
+---
+
+## Tổng quan workflow
+
+Luồng gồm 6 node, chạy theo lịch mỗi sáng 7:00:
+
+1. **Schedule Trigger** — kích hoạt lúc 7:00 (giờ Việt Nam).
+2. **Google Sheets (Read)** — đọc sheet `don_hang` từ hàng 2 đến hết.
+3. **Code (Tính chỉ số)** — tổng hợp doanh thu, so sánh với tuần trước, tìm bất thường.
+4. **AI Agent** — nhận bảng chỉ số, viết 5–7 câu nhận xét tiếng Việt.
+5. **Google Sheets (Append)** — ghi báo cáo vào sheet `bao_cao` kèm ngày.
+6. **Telegram** — gửi bản tóm tắt 3 dòng cho nhóm vận hành.
+
+Tổng thời gian chạy đo được trên VPS 2 vCPU: **11,8–13,2 giây** cho 1.200 dòng dữ liệu.
+
+## Bước 1 — Chuẩn bị sheet dữ liệu
+
+Sheet `don_hang` cần đúng 5 cột, hàng đầu là tiêu đề:
+
+| ngay | ma_sp | ten_sp | so_luong | don_gia |
+| --- | --- | --- | --- | --- |
+| 2026-12-01 | SP-001 | Gói Basic | 4 | 199000 |
+| 2026-12-01 | SP-014 | Template Báo cáo | 1 | 349000 |
+| 2026-12-02 | SP-003 | Gói Pro | 2 | 499000 |
+
+Quy tắc quan trọng: **ngày phải là định dạng `YYYY-MM-DD`** và số phải là kiểu number, không phải text. Nếu cột `don_gia` đang là text, node Code sẽ nhận chuỗi và phép cộng sẽ nối chuỗi thay vì cộng số.
+
+## Bước 2 — Import workflow
+
+Tải file đính kèm ở cuối bài, mở n8n, chọn **Workflows → Import from File**. Sau khi import, workflow có 6 node nhưng **chưa có credential** — bạn cần gắn:
+
+- Google Sheets OAuth2 (dùng tài khoản có quyền đọc/ghi sheet).
+- OpenAI API key (hoặc credential của nhà cung cấp AI khác).
+- Telegram Bot token + chat ID nhóm nhận báo cáo.
+
+## Bước 3 — Hiểu node Code tính chỉ số
+
+Đây là node quan trọng nhất. Nó nhận toàn bộ dòng từ Google Sheets và trả về **một** item chứa các con số đã tính sẵn.
+
+```javascript title="node Code — Tính chỉ số báo cáo"
+// items: mỗi item là một dòng trong sheet
+const rows = items.map((i) => i.json);
+
+// Chuẩn hóa số & ngày
+const clean = rows.map((r) => ({
+  ngay: String(r.ngay).slice(0, 10),
+  ma_sp: String(r.ma_sp),
+  ten_sp: String(r.ten_sp),
+  so_luong: Number(r.so_luong) || 0,
+  don_gia: Number(String(r.don_gia).replace(/[^\d]/g, '')) || 0,
+}));
+
+const doanhThu = (arr) => arr.reduce((s, r) => s + r.so_luong * r.don_gia, 0);
+
+// Chia kỳ: 7 ngày gần nhất vs 7 ngày trước đó
+const ngayMoiNhat = clean.reduce((m, r) => (r.ngay > m ? r.ngay : m), '');
+const moc = new Date(ngayMoiNhat);
+const truoc7 = new Date(moc); truoc7.setDate(truoc7.getDate() - 7);
+
+const kyNay = clean.filter((r) => r.ngay > truoc7.toISOString().slice(0, 10));
+const kyTruoc = clean.filter((r) => r.ngay <= truoc7.toISOString().slice(0, 10));
+
+const tongNay = doanhThu(kyNay);
+const tongTruoc = doanhThu(kyTruoc);
+const thayDoi = tongTruoc > 0 ? ((tongNay - tongTruoc) / tongTruoc) * 100 : 0;
+
+// Top 3 sản phẩm theo doanh thu kỳ này
+const theoSp = {};
+for (const r of kyNay) {
+  theoSp[r.ten_sp] = (theoSp[r.ten_sp] || 0) + r.so_luong * r.don_gia;
+}
+const top3 = Object.entries(theoSp)
+  .sort((a, b) => b[1] - a[1])
+  .slice(0, 3)
+  .map(([ten, dt]) => ({ ten, doanhThu: dt }));
+
+// Sản phẩm giảm mạnh so với kỳ trước
+const theoSpTruoc = {};
+for (const r of kyTruoc) {
+  theoSpTruoc[r.ten_sp] = (theoSpTruoc[r.ten_sp] || 0) + r.so_luong * r.don_gia;
+}
+const giamManh = Object.entries(theoSp)
+  .map(([ten, dt]) => {
+    const cu = theoSpTruoc[ten] || 0;
+    return { ten, chenh: dt - cu, phanTram: cu > 0 ? ((dt - cu) / cu) * 100 : 0 };
+  })
+  .filter((x) => x.phanTram < -20 && (theoSpTruoc[x.ten] || 0) > 0)
+  .sort((a, b) => a.phanTram - b.phanTram)
+  .slice(0, 3);
+
+return [{
+  json: {
+    ky: `${truoc7.toISOString().slice(0, 10)} → ${ngayMoiNhat}`,
+    tongDoanhThu: tongNay,
+    tongKyTruoc: tongTruoc,
+    phanTramThayDoi: Math.round(thayDoi * 10) / 10,
+    soDon: kyNay.length,
+    top3,
+    giamManh,
+  },
+}];
+```
+
+Điểm cốt lõi: **AI không bao giờ nhận dữ liệu thô**. Nó chỉ nhận kết quả đã tính, nên không thể bịa số.
+
+## Bước 4 — Prompt cho AI
+
+Node AI Agent nhận một prompt cố định, chen các con số bằng biểu thức của n8n:
+
+```text title="System prompt"
+Bạn là chuyên viên phân tích bán hàng. Viết nhận xét báo cáo bằng tiếng Việt,
+tối đa 120 từ, chia 3 đoạn ngắn: (1) tổng quan doanh thu và mức thay đổi,
+(2) điểm bất thường cần chú ý, (3) một đề xuất hành động cụ thể.
+Chỉ dùng các con số được cung cấp. Không tự tính toán thêm.
+Không dùng từ ngữ hoa mỹ. Không chào hỏi.
+```
+
+```text title="User prompt"
+Dữ liệu kỳ {{ $json.ky }}:
+- Tổng doanh thu: {{ $json.tongDoanhThu }} VNĐ
+- Kỳ trước: {{ $json.tongKyTruoc }} VNĐ
+- Thay đổi: {{ $json.phanTramThayDoi }}%
+- Số đơn: {{ $json.soDon }}
+- Top 3 sản phẩm: {{ JSON.stringify($json.top3) }}
+- Sản phẩm giảm mạnh: {{ JSON.stringify($json.giamManh) }}
+```
+
+Với dữ liệu mẫu 1.200 dòng, prompt vào khoảng 420 token và phản hồi khoảng 180 token — tức khoảng **0,002 USD một lần chạy** ở mô hình tầm trung.
+
+## Bước 5 — Ghi báo cáo và gửi Telegram
+
+Node Google Sheets thứ hai dùng thao tác **Append row** với các cột: `ngay`, `tong_doanh_thu`, `phan_tram`, `nhan_xet`, `link_sheet`. Cột `nhan_xet` lấy từ output AI.
+
+Node Telegram gửi tin nhắn dạng:
+
+```text
+📊 Báo cáo {{ $json.ky }}
+Doanh thu: {{ $json.tongDoanhThu }}đ ({{ $json.phanTramThayDoi }}%)
+Đơn: {{ $json.soDon }}
+{{ $json.nhanXet }}
+```
+
+Bật **Parse Mode = Markdown** nếu muốn in đậm, nhưng lưu ý ký tự `_` trong tên sản phẩm sẽ làm hỏng định dạng — thường an toàn hơn khi để plain text.
+
+## Kiểm thử trước khi bật lịch
+
+1. Nhấn **Execute Workflow** một lần với dữ liệu thật.
+2. Kiểm tra output node Code: `tongDoanhThu` phải là số, không phải chuỗi.
+3. Mở sheet `bao_cao` xác nhận đúng một dòng mới được thêm.
+4. Kiểm tra tin Telegram có xuống dòng đúng.
+5. Chỉ sau đó mới bật **Active**.
+
+## Lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Doanh thu ra chuỗi dài | `don_gia` là text có dấu chấm/phẩy | Dùng `Number(String(x).replace(/[^\d]/g, ''))` |
+| Báo cáo trống | Sheet có hàng tiêu đề bị đọc như dữ liệu | Đặt **Range** bắt đầu từ `A2` |
+| AI trả lời tiếng Anh | Prompt thiếu chỉ dẫn ngôn ngữ | Thêm “Viết bằng tiếng Việt” vào system prompt |
+| Telegram báo lỗi 400 | Chat ID sai hoặc bot chưa vào nhóm | Gửi `/start` trong nhóm, lấy ID âm (ví dụ `-100...`) |
+| Workflow lỡ giờ | n8n chạy trên máy cá nhân đã tắt | Chuyển sang VPS hoặc n8n Cloud |
+
+## Mở rộng
+
+- Thêm node **Google Sheets (Read)** thứ hai đọc sheet mục tiêu tháng để so sánh dài hạn.
+- Với dữ liệu trên 5.000 dòng, thay node Code bằng **Postgres** hoặc **BigQuery** để tránh giới hạn bộ nhớ.
+- Nếu cần báo cáo dạng PDF, thêm node **HTTP Request** gọi dịch vụ render HTML → PDF, hoặc dùng [Cloudflare Tunnel](/guides/cloudflare-tunnel-cong-cu-noi-bo/) để đưa công cụ nội bộ ra ngoài an toàn.

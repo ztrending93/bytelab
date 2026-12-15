@@ -1,0 +1,97 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import GuideCard from '../../components/GuideCard.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import { site, categories, getCategory, type CategoryKey } from '../../site.config';
+import { getGuidesByCategory } from '../../lib/guides';
+
+export async function getStaticPaths() {
+  return categories.map((c) => ({
+    params: { category: c.slug },
+    props: { key: c.key as CategoryKey },
+  }));
+}
+
+const { key } = Astro.props;
+const cat = getCategory(key, true);
+const guides = await getGuidesByCategory(key);
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: `${cat.label} — hướng dẫn thực chiến | ByteLab`,
+  description: cat.description,
+  url: `${site.url}/categories/${cat.slug}/`,
+  isPartOf: { '@id': `${site.url}/#website` },
+  numberOfItems: guides.length,
+});
+---
+
+<BaseLayout title={`${cat.label} — hướng dẫn`} description={cat.description} jsonLd={jsonLd}>
+  <header class="border-b border-slate-200 bg-white">
+    <div class="container-page py-12 md:py-16">
+      <nav aria-label="Breadcrumb" class="font-mono text-[11px] text-slate-gray">
+        <ol class="flex items-center gap-1.5">
+          <li><a href="/" class="hover:text-lab-coral-dark">Trang chủ</a></li>
+          <li aria-hidden="true">/</li>
+          <li><a href="/guides" class="hover:text-lab-coral-dark">Hướng dẫn</a></li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" class="text-byte-navy">{cat.label}</li>
+        </ol>
+      </nav>
+
+      <p class="mt-5 font-mono text-[11px] tracking-[0.18em] text-lab-coral-dark uppercase">
+        Chuyên mục · {guides.length} bài
+      </p>
+      <h1 class="mt-3 font-heading text-[2.1rem] leading-tight font-bold text-byte-navy md:text-[2.7rem]">
+        {cat.label}: {cat.short}
+      </h1>
+      <p class="mt-4 max-w-2xl text-[1.02rem] leading-relaxed text-slate-gray">
+        {cat.description}
+      </p>
+
+      <nav aria-label="Chuyên mục khác" class="mt-7 flex flex-wrap gap-2">
+        {
+          categories.map((c) => (
+            <a
+              href={`/categories/${c.slug}/`}
+              aria-current={c.key === key ? 'page' : undefined}
+              class:list={[
+                'rounded-full px-3.5 py-1.5 text-xs font-medium transition',
+                c.key === key
+                  ? 'bg-byte-navy font-semibold text-white'
+                  : 'border border-slate-300 bg-white text-slate-gray hover:border-byte-navy/40 hover:text-byte-navy',
+              ]}
+            >
+              {c.label}
+            </a>
+          ))
+        }
+      </nav>
+    </div>
+  </header>
+
+  <section class="container-page py-10">
+    {
+      guides.length === 0 ? (
+        <div class="rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+          <p class="text-slate-gray">Chưa có bài nào trong chuyên mục này.</p>
+          <a
+            href="/guides"
+            class="mt-3 inline-flex text-sm font-semibold text-lab-coral-dark hover:underline"
+          >
+            Xem tất cả hướng dẫn →
+          </a>
+        </div>
+      ) : (
+        <div class="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          {guides.map((entry) => (
+            <GuideCard entry={entry} />
+          ))}
+        </div>
+      )
+    }
+  </section>
+
+  <AdSlot position="landing" format="leaderboard" />
+</BaseLayout>

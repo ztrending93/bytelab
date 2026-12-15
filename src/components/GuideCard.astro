@@ -1,0 +1,107 @@
+---
+/**
+ * GuideCard — thẻ hiển thị một bài hướng dẫn trong danh sách/lưới.
+ */
+import type { CollectionEntry } from 'astro:content';
+import CategoryBadge from './CategoryBadge.astro';
+import { getCategory } from '../site.config';
+
+export interface Props {
+  entry: CollectionEntry<'guides'>;
+  variant?: 'default' | 'featured' | 'compact';
+}
+
+const { entry, variant = 'default' } = Astro.props;
+const { title, description, category, updatedDate, readingTime, difficulty, downloadUrl } = entry.data;
+const cat = getCategory(category, true);
+
+const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+const updated = dateFormatter.format(updatedDate);
+---
+
+<article
+  class:list={[
+    'group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-lift',
+    variant === 'featured' && 'sm:flex-row',
+  ]}
+>
+  <div
+    class:list={[
+      'relative overflow-hidden bg-byte-navy',
+      variant === 'featured' ? 'h-44 sm:h-auto sm:w-2/5' : 'h-36',
+    ]}
+    aria-hidden="true"
+  >
+    <div
+      class="absolute inset-0 opacity-[0.18]"
+      style="background-image: radial-gradient(circle at 1px 1px, #FF6843 1px, transparent 0); background-size: 18px 18px;"
+    >
+    </div>
+    <div class="absolute inset-0 bg-linear-to-br from-byte-navy/40 via-transparent to-lab-coral/40">
+    </div>
+    <span class="absolute top-4 left-4">
+      <CategoryBadge category={category} size="sm" />
+    </span>
+    <span
+      class="absolute right-4 bottom-4 font-mono text-[11px] tracking-wide text-white/70"
+      aria-hidden="true"
+    >
+      {cat.label} › guide
+    </span>
+  </div>
+
+  <div class:list={['flex flex-1 flex-col p-5', variant === 'featured' && 'sm:p-7']}>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-slate-gray">
+      <span>{updated}</span>
+      <span aria-hidden="true">·</span>
+      <span>{difficulty}</span>
+      {
+        readingTime && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{readingTime} phút đọc</span>
+          </>
+        )
+      }
+    </div>
+
+    <h3
+      class:list={[
+        'mt-2 font-heading font-bold text-byte-navy text-balance',
+        variant === 'featured' ? 'text-xl sm:text-2xl' : 'text-lg',
+      ]}
+    >
+      <a href={`/guides/${entry.id}/`} class="transition-colors group-hover:text-lab-coral-dark">
+        <span class="absolute inset-0" aria-hidden="true"></span>
+        {title}
+      </a>
+    </h3>
+
+    <p class:list={['mt-2 text-sm leading-relaxed text-slate-gray', variant === 'featured' && 'text-[0.95rem]']}>
+      {description}
+    </p>
+
+    <div class="mt-auto flex items-center justify-between gap-3 pt-4">
+      <span class="font-mono text-xs text-slate-gray/80">
+        {downloadUrl ? 'Kèm file tải về' : 'Bài viết đầy đủ'}
+      </span>
+      <span
+        class="inline-flex items-center gap-1 text-sm font-semibold text-lab-coral-dark opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+      >
+        Đọc tiếp
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M5 12h14m0 0-5.5-5.5M19 12l-5.5 5.5"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"></path>
+        </svg>
+      </span>
+    </div>
+  </div>
+</article>

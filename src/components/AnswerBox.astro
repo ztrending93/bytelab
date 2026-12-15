@@ -1,0 +1,46 @@
+---
+/**
+ * AnswerBox — hộp đáp án trực diện 40–60 từ cho GEO.
+ * Viền trái #FF6843, luôn đặt ngay sau H1 hoặc dưới heading câu hỏi.
+ */
+export interface Props {
+  /** Đoạn đáp án ngắn (40–60 từ) */
+  answer: string;
+  /** Tiêu đề nhỏ phía trên, mặc định "Trả lời nhanh" */
+  label?: string;
+  /** Biến thể: mặc định là hộp nổi bật, "inline" dùng trong thân bài */
+  variant?: 'default' | 'inline';
+}
+
+const { answer, label = 'Trả lời nhanh', variant = 'default' } = Astro.props;
+
+const wordCount = answer.trim().split(/\s+/).filter(Boolean).length;
+const isInRange = wordCount >= 35 && wordCount <= 75;
+---
+
+<aside
+  class:list={[
+    'not-prose relative rounded-r-xl border-l-4 border-lab-coral',
+    variant === 'default'
+      ? 'my-7 bg-white p-5 shadow-card ring-1 ring-slate-200/70 sm:p-6'
+      : 'my-6 bg-[#fff5f2] px-5 py-4',
+  ]}
+  aria-label={label}
+  data-word-count={wordCount}
+  data-geo-length={isInRange ? 'ok' : 'out-of-range'}
+>
+  <p class="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-[0.14em] text-lab-coral-dark uppercase">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M13 2 4.5 13.5H11L9.5 22 19 10.5h-6.5L13 2Z"
+        fill="currentColor"
+        stroke="currentColor"
+        stroke-width="1.2"
+        stroke-linejoin="round"></path>
+    </svg>
+    {label}
+  </p>
+  <p class="mt-2.5 text-[1.0625rem] leading-relaxed font-medium text-byte-navy">
+    {answer}
+  </p>
+</aside>

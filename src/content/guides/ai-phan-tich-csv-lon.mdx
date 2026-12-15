@@ -1,0 +1,170 @@
+---
+title: 'Cách dùng AI phân tích dữ liệu từ file CSV lớn (100.000 dòng trở lên)'
+description: 'Quy trình phân tích CSV lớn bằng AI đúng cách: chia lô, tính trước chỉ số, chỉ gửi phần tóm tắt cho LLM — kèm bảng chi phí thực tế và script kiểm chứng.'
+quickAnswer: 'Không đưa cả file CSV vào prompt. Hãy đọc CSV bằng Pandas, tính trước các chỉ số tổng hợp (tổng, trung bình, nhóm theo danh mục, bất thường), rồi chỉ gửi bảng tóm tắt 20–40 dòng cho AI để diễn giải. Cách này xử lý được 100.000 dòng trong khoảng 3 giây với chi phí dưới 0,01 USD mỗi lần phân tích.'
+category: 'AI'
+publishedDate: 2026-03-18
+updatedDate: 2026-12-09
+featured: false
+difficulty: 'Nâng cao'
+tags: ['csv', 'pandas', 'ai-phan-tich', 'du-lieu-lon', 'phan-tich-du-lieu']
+faqs:
+  - question: 'Có thể dùng AI đọc trực tiếp file CSV 100MB không?'
+    answer: 'Không hiệu quả. Mô hình ngôn ngữ có giới hạn context và chi phí tăng theo số token. Đưa 100MB CSV vào prompt tương đương hàng triệu token, vừa vượt giới hạn vừa tốn kém. Cách đúng là tính trước bằng Pandas, rồi gửi tóm tắt cho AI.'
+  - question: 'Cần bao nhiêu RAM để xử lý CSV 1 triệu dòng bằng Pandas?'
+    answer: 'Cần tối thiểu 4–8 GB RAM trống. Mẹo giảm bộ nhớ: đọc với dtype tường minh, bỏ cột không dùng bằng usecols, chuyển cột danh mục sang category. Với file trên 2 GB, nên dùng Polars hoặc DuckDB thay Pandas.'
+  - question: 'Làm sao phát hiện dữ liệu bẩn trước khi gửi AI?'
+    answer: 'Chạy kiểm tra cấu trúc: số dòng, số cột, tỉ lệ null theo cột, kiểu dữ liệu thực tế, số giá trị trùng, và khoảng giá trị bất thường. Ghi tất cả vào phần tóm tắt gửi AI để AI biết dữ liệu có vấn đề thay vì suy đoán từ con số sai.'
+---
+
+## Vì sao không nên đưa CSV thô vào prompt
+
+Một file CSV 100.000 dòng × 10 cột có khoảng 1 triệu ô, tương đương 2–4 triệu token — vượt xa context window của mọi mô hình hiện tại và tốn khoảng 5–10 USD cho một lần đọc. Ngoài chi phí, AI đọc số liệu thô còn bị lỗi số học: nó thường tính sai tổng hoặc bỏ sót dòng.
+
+Chiến lược đúng là đảo ngược trách nhiệm:
+
+- **Máy tính (Pandas)**: đọc, làm sạch, tính toán — công việc nó làm chính xác 100%.
+- **AI**: diễn giải ý nghĩa của các con số đã tính — công việc nó làm tốt.
+
+## Bước 1 — Đọc CSV an toàn về bộ nhớ
+
+```python title="Đọc CSV lớn với dtype tường minh"
+import pandas as pd
+
+usecols = ['ngay', 'ma_kh', 'ma_sp', 'so_luong', 'don_gia', 'kenh']
+dtypes = {
+    'ma_kh': 'category',
+    'ma_sp': 'category',
+    'so_luong': 'int32',
+    'don_gia': 'float64',
+    'kenh': 'category',
+}
+
+df = pd.read_csv(
+    'don_hang_100k.csv',
+    usecols=usecols,
+    dtype=dtypes,
+    parse_dates=['ngay'],
+    na_values=['', 'NULL', 'N/A'],
+)
+
+print(f'{len(df):,} dòng × {df.shape[1]} cột')
+print(df.memory_usage(deep=True).sum() / 1024**2, 'MB')
+```
+
+Ba tham số quan trọng nhất: `usecols` (bỏ cột không cần), `dtype` (giảm bộ nhớ 60–80%), `parse_dates` (tránh so sánh chuỗi ngày).
+
+## Bước 2 — Kiểm tra chất lượng dữ liệu trước
+
+AI không được thấy dữ liệu bẩn mà không biết. Hãy tạo khối "data health" để gửi kèm:
+
+```python title="Tóm tắt chất lượng dữ liệu"
+def data_health(df: pd.DataFrame) -> dict:
+    return {
+        'rows': int(len(df)),
+        'null_ratio': df.isna().mean().round(3).to_dict(),
+        'duplicated_rows': int(df.duplicated().sum()),
+        'date_range': [str(df['ngay'].min().date()), str(df['ngay'].max().date())],
+        'negative_qty': int((df['so_luong'] < 0).sum()),
+        'zero_price': int((df['don_gia'] == 0).sum()),
+    }
+```
+
+Nếu `negative_qty > 0` hoặc `zero_price > 0`, ghi rõ trong tóm tắt — nếu không AI sẽ diễn giải doanh thu thấp mà không biết nguyên nhân là dữ liệu lỗi.
+
+## Bước 3 — Tính trước mọi chỉ số
+
+```python title="Tính chỉ số tổng hợp"
+df['doanh_thu'] = df['so_luong'] * df['don_gia']
+
+tong = df['doanh_thu'].sum()
+theo_kenh = df.groupby('kenh', observed=True)['doanh_thu'].agg(['sum', 'count', 'mean'])
+theo_thang = df.set_index('ngay').resample('MS')['doanh_thu'].sum()
+
+# Tỉ trọng doanh thu theo kênh
+theo_kenh_pct = (theo_kenh['sum'] / tong * 100).round(2)
+
+# Top khách hàng
+top_kh = (
+    df.groupby('ma_kh', observed=True)['doanh_thu']
+      .sum().nlargest(5).round(0).to_dict()
+)
+
+# Phát hiện bất thường: đơn có giá trị > 5 lần trung vị
+trung_vi = df['doanh_thu'].median()
+bat_thuong = df[df['doanh_thu'] > trung_vi * 5][['ngay', 'ma_sp', 'doanh_thu']].head(10)
+```
+
+Quan trọng: **mọi con số gửi AI đều được tính ở đây**, AI chỉ đọc chứ không tính.
+
+## Bước 4 — Dựng bảng tóm tắt 20–40 dòng
+
+Đây là phần quyết định: chuyển kết quả tính toán thành một bảng Markdown ngắn gọn.
+
+```python title="Dựng prompt tóm tắt"
+def build_summary(df, tong, theo_kenh_pct, theo_thang, top_kh, bat_thuong) -> str:
+    lines = [f'Tổng doanh thu: {tong:,.0f} VNĐ',
+             f'Số dòng: {len(df):,}',
+             f'Đơn giá trung bình: {df["don_gia"].mean():,.0f} VNĐ', '']
+
+    lines.append('Tỉ trọng doanh thu theo kênh:')
+    for kenh, pct in theo_kenh_pct.items():
+        lines.append(f'- {kenh}: {pct}%')
+    lines.append('')
+
+    lines.append('Doanh thu theo tháng:')
+    for ngay, gt in theo_thang.items():
+        lines.append(f'- {ngay:%Y-%m}: {gt:,.0f}')
+    lines.append('')
+
+    lines.append('Top 5 khách hàng theo doanh thu:')
+    for kh, gt in top_kh.items():
+        lines.append(f'- {kh}: {gt:,.0f}')
+    lines.append('')
+
+    lines.append(f'Đơn bất thường (>5× trung vị): {len(bat_thuong)}')
+    return '\n'.join(lines)
+```
+
+Tổng prompt rơi vào khoảng 300–500 token — chi phí dưới 0,01 USD cho một lần phân tích ở mô hình tầm trung.
+
+## Bước 5 — Prompt cho AI
+
+```text title="Prompt phân tích"
+Bạn là chuyên viên phân tích dữ liệu. Dưới đây là bảng tóm tắt từ file
+CSV gồm 100.000 dòng đơn hàng. Hãy phân tích và trả lời bằng tiếng Việt:
+
+1. Ba phát hiện quan trọng nhất (kèm con số cụ thể từ bảng).
+2. Rủi ro tiềm ẩn về dữ liệu hoặc xu hướng.
+3. Ba câu hỏi nên kiểm tra tiếp bằng dữ liệu gốc.
+
+Chỉ dùng số liệu được cung cấp. Không tự tính toán thêm.
+Không suy đoán nguyên nhân khi không có dữ liệu.
+
+--- BẢNG TÓM TẮT ---
+{{summary}}
+```
+
+## Chi phí và thời gian thực đo
+
+| Khối lượng | Thời gian đọc + tính | Prompt token | Chi phí (mô hình tầm trung) |
+| --- | --- | --- | --- |
+| 10.000 dòng | 0,4 s | ~350 | < 0,001 USD |
+| 100.000 dòng | 1,8 s | ~420 | 0,002 USD |
+| 1.000.000 dòng | 14 s (Polars) | ~480 | 0,003 USD |
+
+Thời gian đo trên VPS 2 vCPU / 4 GB RAM. Phần lớn chi phí nằm ở prompt, không phải ở lượng dữ liệu — vì dữ liệu được tính trước.
+
+## Lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| MemoryError khi đọc | Không dùng `usecols`/`dtype` | Chỉ định dtype và cột cần dùng |
+| Ngày so sánh sai | Cột ngày là string | `parse_dates=['ngay']` |
+| Doanh thu âm bất thường | Có đơn hoàn trả ghi số âm | Lọc riêng, khai báo trong tóm tắt |
+| AI bịa số | Gửi dữ liệu thô thay vì tóm tắt | Chỉ gửi bảng đã tính, thêm "không tự tính toán" |
+| Kênh trùng tên khác hoa thường | Dữ liệu không chuẩn hóa | `df['kenh'] = df['kenh'].str.lower().str.strip()` |
+
+## Khi nào nên bỏ AI khỏi quy trình
+
+Nếu mục tiêu chỉ là con số (tổng, trung bình, top N), AI là bước thừa. AI có giá trị khi cần **diễn giải**: viết nhận xét, gợi ý câu hỏi tiếp theo, giải thích bất thường bằng ngôn ngữ người đọc được. Với dashboard tự động, nên để Pandas + biểu đồ làm việc và bỏ hẳn bước AI.

@@ -1,0 +1,105 @@
+---
+title: 'So sánh n8n và Make (Integromat): nên chọn công cụ nào?'
+description: 'Bảng so sánh định lượng n8n và Make theo giá, số execution, khả năng tự host, độ phức tạp workflow và chi phí khi mở rộng — kèm khuyến nghị theo tình huống.'
+quickAnswer: 'Chọn n8n nếu bạn cần tự host, không giới hạn bước trong workflow và muốn trả phí theo số lần chạy workflow. Chọn Make nếu ưu tiên giao diện trực quan, nhiều connector sẵn có và chi phí thấp ở mức dùng nhỏ. Với hơn 2.000 lần chạy/tháng kèm dữ liệu nhạy cảm, n8n thường rẻ và linh hoạt hơn.'
+category: 'Automation'
+publishedDate: 2025-11-18
+updatedDate: 2026-12-10
+featured: true
+difficulty: 'Trung cấp'
+tags: ['n8n', 'make', 'so-sanh-cong-cu', 'chi-phi-automation', 'self-host']
+faqs:
+  - question: 'n8n có miễn phí không?'
+    answer: 'Có. Bản Community Edition của n8n là mã nguồn mở (Sustainable Use License) và miễn phí khi bạn tự host. Bạn chỉ trả chi phí hạ tầng (VPS, Docker) — thường 5–15 USD/tháng cho một VPS 2 vCPU, 2–4 GB RAM đủ chạy workflow cá nhân hoặc nhóm nhỏ.'
+  - question: 'Make tính phí theo gì?'
+    answer: 'Make tính theo operations — mỗi lần một module xử lý một bundle dữ liệu được tính là một operation. Một kịch bản 5 bước chạy với 10 bản ghi có thể tốn 50 operations. Đây là điểm khác biệt lớn so với n8n tính theo số lần chạy workflow.'
+  - question: 'n8n có giới hạn số bước trong một workflow không?'
+    answer: 'Không. Trên bản self-host và các gói Cloud, một lần chạy workflow của n8n không bị tính theo số node đã dùng. Bạn chỉ bị giới hạn bởi số workflow execution của gói và thời lượng tối đa mỗi lần chạy (5 phút ở gói thấp nhất, 40 phút ở gói cao).'
+  - question: 'Có thể chuyển từ Make sang n8n mà không viết lại từ đầu không?'
+    answer: 'Không có công cụ chuyển đổi chính thức nào đủ tin cậy. Cách thực tế là xuất logic kịch bản Make thành sơ đồ, rồi dựng lại trong n8n node theo node. Với kịch bản dưới 10 bước, việc dựng lại mất khoảng 1–3 giờ mỗi kịch bản.'
+---
+
+## Bảng so sánh nhanh n8n và Make
+
+Hai công cụ giải cùng một bài toán nhưng tính tiền theo hai đơn vị khác nhau — đây là yếu tố quyết định phần lớn chi phí dài hạn.
+
+| Tiêu chí | n8n | Make |
+| --- | --- | --- |
+| Mô hình mã nguồn | Mở (Sustainable Use License) | Đóng, SaaS |
+| Tự host | Có (Docker, npm, VPS) | Không (chỉ bản on-premise của Enterprise) |
+| Đơn vị tính phí | Workflow execution | Operation (mỗi module × mỗi bundle) |
+| Giới hạn bước/lần chạy | Không giới hạn node | Không giới hạn module, nhưng tốn operations |
+| Giá vào cửa (niêm yết 12/2026) | Cloud Starter ~20 EUR/tháng (2.500 execution) | Core ~9 USD/tháng (10.000 credit) |
+| Giới hạn thời lượng mỗi lần chạy | 5 phút (Starter) → 40 phút (Pro) | Theo gói, thường đủ cho kịch bản thường |
+| Số connector tích hợp | ~400 chính thức + node HTTP/Code | ~2.000+ ứng dụng |
+| Node code tùy biến | JavaScript/Python đầy đủ | Chỉ công thức trong module, hạn chế hơn |
+| Dữ liệu lưu ở đâu | Máy của bạn (self-host) | Hạ tầng của Make |
+| Độ khó ban đầu | Trung bình (cần hiểu JSON, webhook) | Thấp (giao diện kéo thả trực quan) |
+
+> Giá và hạn mức thay đổi thường xuyên. Các con số trên là mức niêm yết tại thời điểm rà soát 10/12/2026, thanh toán theo năm; hãy kiểm tra lại trang pricing trước khi quyết định.
+
+## Chi phí thực tế: ví dụ 5.000 lần chạy mỗi tháng
+
+Giả sử bạn có một workflow báo cáo hằng ngày gồm 6 bước, mỗi lần chạy xử lý 50 dòng dữ liệu.
+
+**Với n8n:** 5.000 lần chạy workflow nằm trong khoảng giữa gói Starter (2.500) và Pro (10.000). Chi phí rơi vào khoảng 20–50 EUR/tháng, hoặc gần 0 EUR nếu bạn tự host trên VPS 6–10 USD.
+
+**Với Make:** mỗi lần chạy 6 module trên 50 bundle tương đương khoảng 300 operations. 5.000 lần chạy = 1,5 triệu operations — vượt xa các gói phổ thông và bắt buộc nâng lên gói doanh nghiệp hoặc trả thêm credit.
+
+Kết luận thực dụng: **khi workflow xử lý nhiều bản ghi mỗi lần chạy, chi phí Make tăng theo cấp số nhân, còn n8n gần như cố định theo số lần chạy.** Đổi lại, Make cho phép xử lý song song từng bản ghi mà không cần viết vòng lặp.
+
+## Khi nào nên chọn n8n
+
+1. Bạn cần dữ liệu khách hàng không rời khỏi hạ tầng của mình (yêu cầu bảo mật, NDA, quy định nội bộ).
+2. Workflow có nhiều bước và nhiều nhánh điều kiện — n8n không tính phí theo số node.
+3. Bạn quen JavaScript hoặc Python và cần một Code node thực sự mạnh để biến đổi dữ liệu.
+4. Ngân sách cố định, muốn kiểm soát chi phí bằng hạ tầng thay vì bằng hạn mức gói.
+5. Cần chạy tác vụ định kỳ dày (mỗi 5–15 phút) mà không phụ thuộc hạn mức operations.
+
+```bash title="Cài n8n self-host bằng Docker"
+docker volume create n8n_data
+
+docker run -d \
+  --name n8n \
+  -p 5678:5678 \
+  -e GENERIC_TIMEZONE="Asia/Ho_Chi_Minh" \
+  -e N8N_ENCRYPTION_KEY="thay-bang-chuoi-ngau-nhien-32-ky-tu" \
+  -v n8n_data:/home/node/.n8n \
+  docker.n8n.io/n8nio/n8n
+```
+
+Mở `http://localhost:5678` để tạo tài khoản owner đầu tiên. Trên VPS công khai, **bắt buộc** đặt sau reverse proxy (Caddy/Nginx) có HTTPS và bật xác thực trước khi mở cổng ra Internet.
+
+## Khi nào nên chọn Make
+
+1. Bạn cần tích hợp với một SaaS ít phổ biến mà Make đã có connector sẵn.
+2. Người vận hành không biết lập trình và cần chỉnh kịch bản trực tiếp trên giao diện.
+3. Khối lượng dữ liệu nhỏ: dưới 1.000 operations/tháng, chi phí gần như không đáng kể.
+4. Bạn cần dựng bản demo nhanh trong vài giờ để kiểm chứng ý tưởng.
+
+## Kiến trúc nên dùng khi kết hợp cả hai
+
+Không nhất thiết chọn một. Một mô hình phân vai hiệu quả:
+
+- **Make** xử lý phần “giao diện với SaaS”: nhận form, đồng bộ CRM, gửi thông báo — nơi connector sẵn có giúp tiết kiệm thời gian.
+- **n8n** xử lý phần “lõi dữ liệu”: nhận webhook từ Make, chạy logic phức tạp, ghi vào cơ sở dữ liệu nội bộ.
+
+Hai hệ thống nối nhau bằng webhook hoặc HTTP Request node, nên chi phí operations của Make vẫn ở mức thấp vì ít module.
+
+## Lỗi thường gặp khi di cư
+
+- **Quên tính lại retry:** n8n mặc định không tự retry khi node thất bại. Bật `Retry On Fail` và đặt `Continue On Fail` cho từng node trước khi chạy production.
+- **Giữ nguyên cách xử lý bundle:** Make xử lý song song theo bundle, n8n xử lý tuần tự theo item. Workflow 100 dòng nên dùng node `Split In Batches` thay vì gọi API 100 lần liên tiếp.
+- **Bỏ qua giới hạn thời lượng:** tác vụ nặng ở gói n8n Starter bị cắt ở 5 phút. Hãy chia nhỏ thành các workflow con hoặc dùng self-host.
+
+## Kết luận theo tình huống
+
+| Tình huống | Khuyến nghị |
+| --- | --- |
+| Cá nhân, dưới 1.000 operations/tháng | Make Free/Core |
+| Nhóm nhỏ, cần tự host, dữ liệu nội bộ | n8n self-host |
+| Sản phẩm SaaS cần webhook độ trễ thấp | n8n self-host gần server |
+| Tích hợp nhiều SaaS lạ, không có dev | Make |
+| Workflow > 20 bước, xử lý dữ liệu lớn | n8n |
+
+Bước tiếp theo nên đọc: [Cách tự động hóa báo cáo Excel/Google Sheets bằng AI](/guides/tu-dong-hoa-bao-cao-excel-google-sheets-voi-ai/) — bài đó có workflow n8n hoàn chỉnh kèm file JSON tải về.

@@ -1,0 +1,34 @@
+# build output
+dist/
+# generated types
+.astro/
+
+# cloudflare / wrangler
+.wrangler/
+
+# dependencies
+node_modules/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# environment variables
+.env
+.env.*
+!.env.example
+
+# local screenshots / scratch
+.preview/
+
+# macOS-specific files
+.DS_Store
+
+# jetbrains setting folder
+.idea/
+
+# vscode launch config (keep extensions.json shared)
+.vscode/launch.json
