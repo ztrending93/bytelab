@@ -109,6 +109,7 @@ Trong **Settings → Variables and Secrets**, thêm:
 | --- | --- | --- |
 | `PUBLIC_SITE_URL` | `https://bytelab.vn` | Domain thật. Không có dấu `/` cuối. |
 | `NODE_VERSION` | `22` | Astro 7 cần Node ≥ 22.23.4. |
+| `PUBLIC_WEBHOOK_URL` | *(tùy chọn)* URL Webhook n8n | Form ở `/services` POST JSON (`name`, `channel`, `contact`, `plan`, `planLabel`, `description`, `summary`, `source`, `sentAt`) tới URL này, n8n chuyển tiếp sang Telegram. Webhook node cần bật **Allowed Origins (CORS)** cho `https://bytelab.vn`. URL lộ trong HTML, nên không gắn token bí mật. Bỏ trống thì form hiện nội dung để sao chép hoặc gửi email. Biến được nhúng lúc build: đổi giá trị thì phải deploy lại. |
 
 Đặt cho **cả Production và Preview**. Với preview, Cloudflare tự dùng domain
 `*.pages.dev` — nếu muốn canonical của preview trỏ đúng, tạo biến `PUBLIC_SITE_URL` riêng

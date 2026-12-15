@@ -1,0 +1,652 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../site.config';
+
+/**
+ * Trang dịch vụ "Mời cà phê setup".
+ *
+ * Form gửi yêu cầu:
+ * - Nếu đặt PUBLIC_WEBHOOK_URL (Webhook n8n → Telegram của chủ site) lúc build,
+ *   dữ liệu được POST thẳng dạng JSON tới URL đó.
+ * - Nếu chưa đặt, hoặc webhook lỗi, form chuyển sang fallback: hiện nội dung
+ *   đã soạn sẵn để sao chép, kèm nút mở email tới site.email.
+ * URL webhook là public (nằm trong HTML), nên không gắn token bí mật vào nó.
+ */
+const webhookUrl = (import.meta.env.PUBLIC_WEBHOOK_URL ?? '').trim();
+
+const pageUrl = `${site.url}/services/`;
+
+const plans = [
+  {
+    id: 'espresso',
+    name: 'Espresso',
+    price: '149.000đ',
+    unit: '/ lần',
+    tagline: 'Gỡ rối nhanh một chỗ đang kẹt',
+    featured: false,
+    features: [
+      'Fix lỗi workflow n8n hoặc script Python đang chạy hỏng',
+      'Tối ưu prompt cho node AI / LLM',
+      'Hỗ trợ 1-1 qua màn hình trong 30 phút',
+      'Ghi chú lại nguyên nhân và cách sửa',
+    ],
+    cta: 'Chọn Espresso',
+  },
+  {
+    id: 'cappuccino',
+    name: 'Cappuccino',
+    price: '499.000đ',
+    unit: '/ luồng',
+    tagline: 'Một workflow mới, làm trọn từ đầu',
+    featured: true,
+    features: [
+      'Viết mới & setup hoàn chỉnh 1 workflow n8n hoặc script Python theo yêu cầu riêng',
+      'Bàn giao file .json / .py chạy được ngay',
+      'Video hướng dẫn sử dụng và chỉnh sửa',
+      'Đã chạy thử trên dữ liệu mẫu của bạn trước khi bàn giao',
+    ],
+    cta: 'Chọn Cappuccino',
+  },
+  {
+    id: 'cold-brew',
+    name: 'Cold Brew',
+    price: 'Liên hệ',
+    unit: '/ custom',
+    tagline: 'Hệ thống tự động hóa nhiều luồng',
+    featured: false,
+    features: [
+      'Triển khai hệ thống tự động hóa đa luồng',
+      'Cài đặt n8n + Local LLM (Ollama) trên VPS hoặc máy trạm nội bộ',
+      'Thiết kế kiến trúc webhook, hàng đợi, giám sát lỗi',
+      'Báo giá theo phạm vi sau buổi trao đổi',
+    ],
+    cta: 'Trao đổi Cold Brew',
+  },
+];
+
+const problems = [
+  {
+    tag: 'sheets',
+    title: 'Tự động hóa báo cáo Excel / Google Sheets',
+    body: 'Gộp file, làm sạch dữ liệu, tổng hợp số liệu định kỳ và gửi báo cáo tự động theo lịch.',
+  },
+  {
+    tag: 'bot',
+    title: 'Bot Telegram / Zalo OA',
+    body: 'Bot nhận lệnh, trả lời khách, gửi thông báo đơn hàng hoặc cảnh báo hệ thống về nhóm chat.',
+  },
+  {
+    tag: 'ocr',
+    title: 'AI OCR đọc hóa đơn / chứng từ',
+    body: 'Trích xuất số hóa đơn, mã số thuế, số tiền từ ảnh hoặc PDF rồi ghi thẳng vào bảng tính.',
+  },
+  {
+    tag: 'ollama',
+    title: 'Cài đặt Local LLM với Ollama',
+    body: 'Chạy mô hình ngay trên máy của bạn để xử lý dữ liệu nội bộ, giảm chi phí gọi API trả phí.',
+  },
+  {
+    tag: 'python',
+    title: 'Crawl & xử lý dữ liệu bằng Python',
+    body: 'Thu thập dữ liệu web, chuẩn hóa, loại trùng và xuất ra CSV, Excel hoặc cơ sở dữ liệu.',
+  },
+];
+
+const steps = [
+  {
+    title: 'Gửi bài toán',
+    body: 'Điền form bên dưới: bạn đang làm gì, kẹt ở đâu, muốn kết quả ra sao. Ảnh chụp lỗi hoặc file mẫu càng tốt.',
+  },
+  {
+    title: 'Nhận phản hồi & chốt gói',
+    body: 'ByteLab đọc bài toán, xác nhận làm được hay không, đề xuất gói phù hợp và thời gian bàn giao.',
+  },
+  {
+    title: 'Bàn giao & hướng dẫn',
+    body: 'Nhận file workflow / script đã chạy thử, kèm hướng dẫn dùng.',
+  },
+];
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'Service',
+  name: 'Mời cà phê setup — dịch vụ setup & fix lỗi tự động hóa',
+  url: pageUrl,
+  provider: { '@id': `${site.url}/#organization` },
+  areaServed: 'VN',
+  serviceType: 'Automation setup (n8n, Python, Local AI)',
+  offers: plans
+    .filter((p) => p.id !== 'cold-brew')
+    .map((p) => ({
+      '@type': 'Offer',
+      name: p.name,
+      price: p.price.replace(/\D/g, ''),
+      priceCurrency: 'VND',
+    })),
+});
+---
+
+<BaseLayout
+  title="Mời cà phê setup — Dịch vụ n8n, Python, Local AI"
+  description="Giải quyết bài toán tự động hóa của bạn chỉ với một cốc cà phê: fix lỗi workflow n8n, viết script Python, cài Local AI (Ollama). Gói từ 149.000đ."
+  jsonLd={jsonLd}
+>
+  <!-- ================= HERO ================= -->
+  <section class="relative overflow-hidden border-b border-slate-200 bg-white">
+    <div
+      class="pointer-events-none absolute inset-0 opacity-[0.35]"
+      style="background-image: linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(ellipse 80% 60% at 70% 0%, #000, transparent 75%);"
+      aria-hidden="true"
+    >
+    </div>
+
+    <div class="container-page relative grid gap-12 py-14 md:py-20 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+      <div>
+        <p
+          class="inline-flex items-center gap-2 rounded-full border border-lab-coral/30 bg-lab-coral/5 px-3 py-1.5 font-mono text-[11px] font-semibold tracking-[0.12em] text-lab-coral-dark uppercase"
+        >
+          <span class="size-1.5 rounded-full bg-lab-coral" aria-hidden="true"></span>
+          Dịch vụ setup &amp; fix lỗi nhanh
+        </p>
+
+        <h1
+          class="mt-5 font-heading text-[2.2rem] leading-[1.1] font-bold text-byte-navy sm:text-[2.9rem] lg:text-[3.2rem]"
+        >
+          Giải quyết bài toán tự động hóa của bạn{' '}
+          <span class="relative inline-block">
+            <span class="relative z-10">chỉ với một cốc cà phê</span>
+            <span
+              class="absolute inset-x-0 bottom-1 z-0 h-3 -rotate-1 bg-lab-coral/25 sm:bottom-2 sm:h-4"
+              aria-hidden="true"></span>
+          </span>
+        </h1>
+
+        <p class="mt-5 max-w-xl text-[1.05rem] leading-relaxed text-slate-gray">
+          Workflow{' '}<strong class="font-semibold text-byte-navy">n8n</strong> báo lỗi, script{' '}
+          <strong class="font-semibold text-byte-navy">Python</strong> chạy không ra kết quả, hay muốn
+          chạy{' '}<strong class="font-semibold text-byte-navy">Local AI (Ollama)</strong> để khỏi trả
+          phí API? Gửi bài toán, nhận lại giải pháp gọn nhẹ chạy được ngay, giá chỉ từ một cốc cà phê.
+        </p>
+
+        <div class="mt-7 flex flex-wrap items-center gap-3">
+          <a
+            href="#gui-yeu-cau"
+            class="inline-flex items-center gap-2 rounded-xl bg-lab-coral px-5 py-3 text-sm font-semibold text-white shadow-lift transition hover:bg-lab-coral-dark"
+          >
+            Gửi bài toán ngay
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M5 12h14m0 0-5.5-5.5M19 12l-5.5 5.5"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"></path>
+            </svg>
+          </a>
+          <a
+            href="#bang-goi"
+            class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-byte-navy transition hover:border-byte-navy/40 hover:bg-slate-50"
+          >
+            Xem bảng gói cà phê
+          </a>
+        </div>
+
+        <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-slate-gray">
+          <li class="flex items-center gap-2">
+            <span class="font-mono text-lab-coral" aria-hidden="true">✓</span> Báo khả thi trước khi làm
+          </li>
+          <li class="flex items-center gap-2">
+            <span class="font-mono text-lab-coral" aria-hidden="true">✓</span> Bàn giao file chạy được
+          </li>
+          <li class="flex items-center gap-2">
+            <span class="font-mono text-lab-coral" aria-hidden="true">✓</span> Không chứa API key của bạn
+          </li>
+        </ul>
+      </div>
+
+      <!-- Minh họa: phiếu order (thuần HTML/CSS) -->
+      <div class="relative hidden lg:block" aria-hidden="true">
+        <div class="absolute -inset-6 rounded-[2rem] bg-lab-coral/10 blur-2xl"></div>
+        <div
+          class="relative -rotate-[0.6deg] overflow-hidden rounded-2xl border border-slate-800 bg-[#0f172a] shadow-[0_40px_80px_-30px_rgb(15_23_42/0.55)]"
+        >
+          <div class="flex items-center gap-2 border-b border-white/10 px-4 py-3">
+            <span class="size-2.5 rounded-full bg-[#ff5f57]/90"></span>
+            <span class="size-2.5 rounded-full bg-[#febc2e]/90"></span>
+            <span class="size-2.5 rounded-full bg-[#28c840]/90"></span>
+            <span class="ml-2 font-mono text-[11px] text-slate-400">order.log — bytelab</span>
+          </div>
+          <div class="space-y-1.5 p-5 font-mono text-[12px] leading-relaxed text-slate-300">
+            <p><span class="text-slate-500">$</span> bytelab order --plan <span class="text-[#fda4af]">cappuccino</span></p>
+            <p class="text-slate-500">→ nhận bài toán: "gộp 12 file Excel mỗi sáng"</p>
+            <p><span class="text-[#7dd3fc]">[1/3]</span> phân tích dữ liệu mẫu ......... <span class="text-[#28c840]">ok</span></p>
+            <p><span class="text-[#7dd3fc]">[2/3]</span> viết workflow n8n ............ <span class="text-[#28c840]">ok</span></p>
+            <p><span class="text-[#7dd3fc]">[3/3]</span> chạy thử + quay video ........ <span class="text-[#28c840]">ok</span></p>
+            <p class="pt-2 text-slate-400">bàn giao: <span class="text-[#fda4af]">bao-cao-sang.json</span>, <span class="text-[#fda4af]">huong-dan.mp4</span></p>
+          </div>
+          <div
+            class="flex items-center justify-between border-t border-white/10 bg-[#141d33] px-4 py-2.5 font-mono text-[11px]"
+          >
+            <span class="text-[#28c840]">✓ Đã bàn giao</span>
+            <span class="text-slate-400">☕ 1 cốc cappuccino</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= BẢNG GÓI ================= -->
+  <section id="bang-goi" aria-labelledby="pricing" class="container-page pt-16">
+    <div class="max-w-2xl">
+      <p class="font-mono text-[11px] tracking-[0.18em] text-lab-coral-dark uppercase">Bảng gói cà phê</p>
+      <h2 id="pricing" class="mt-2 font-heading text-2xl font-bold text-byte-navy md:text-3xl">
+        Chọn cốc vừa với bài toán
+      </h2>
+      <p class="mt-3 text-[0.95rem] leading-relaxed text-slate-gray">
+        Giá đã gồm thời gian làm và hỗ trợ dùng thử. Chưa rõ nên chọn gói nào? Cứ gửi bài toán, ByteLab
+        sẽ đề xuất.
+      </p>
+    </div>
+
+    <div class="mt-8 grid gap-5 lg:grid-cols-3 lg:items-stretch">
+      {
+        plans.map((p) => (
+          <article
+            class:list={[
+              'relative flex flex-col rounded-2xl bg-white p-6 transition',
+              p.featured
+                ? 'border-2 border-lab-coral shadow-lift lg:-translate-y-2'
+                : 'border border-slate-200 shadow-card hover:shadow-lift',
+            ]}
+          >
+            {p.featured && (
+              <span class="absolute -top-3 left-6 rounded-full bg-lab-coral px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.14em] text-white uppercase">
+                Khuyên dùng
+              </span>
+            )}
+            <p class="font-mono text-[11px] tracking-[0.16em] text-slate-gray uppercase">{p.tagline}</p>
+            <h3 class="mt-2 font-heading text-xl font-bold text-byte-navy">{p.name}</h3>
+            <p class="mt-4 flex items-baseline gap-1.5">
+              <span class="font-heading text-[2rem] leading-none font-bold text-byte-navy tabular">{p.price}</span>
+              <span class="text-sm text-slate-gray">{p.unit}</span>
+            </p>
+            <ul class="mt-6 flex-1 space-y-3">
+              {p.features.map((f) => (
+                <li class="flex gap-3 text-[0.92rem] leading-relaxed text-slate-gray">
+                  <span class="mt-2 size-1.5 shrink-0 rounded-full bg-lab-coral" aria-hidden="true" />
+                  <span>{f}</span>
+                </li>
+              ))}
+            </ul>
+            <a
+              href="#gui-yeu-cau"
+              data-plan={p.id}
+              class:list={[
+                'mt-7 inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-semibold transition',
+                p.featured
+                  ? 'bg-lab-coral text-white hover:bg-lab-coral-dark'
+                  : 'border border-slate-300 bg-white text-byte-navy hover:border-byte-navy/40 hover:bg-slate-50',
+              ]}
+            >
+              {p.cta}
+            </a>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- ================= DANH MỤC BÀI TOÁN ================= -->
+  <section aria-labelledby="problems" class="container-page pt-20">
+    <div class="max-w-2xl">
+      <p class="font-mono text-[11px] tracking-[0.18em] text-lab-coral-dark uppercase">Nhận làm nhanh</p>
+      <h2 id="problems" class="mt-2 font-heading text-2xl font-bold text-byte-navy md:text-3xl">
+        Những bài toán ByteLab làm thường xuyên
+      </h2>
+    </div>
+
+    <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        problems.map((item) => (
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+            <span class="font-mono text-[11px] tracking-wide text-slate-gray uppercase">/{item.tag}</span>
+            <h3 class="mt-3 font-heading text-[1.02rem] font-bold text-byte-navy">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-slate-gray">{item.body}</p>
+          </div>
+        ))
+      }
+      <a
+        href="#gui-yeu-cau"
+        class="group flex flex-col justify-between rounded-2xl border border-dashed border-slate-300 bg-off-white p-5 transition hover:border-lab-coral/50"
+      >
+        <span class="font-mono text-[11px] tracking-wide text-slate-gray uppercase">/khac</span>
+        <span class="mt-3 font-heading text-[1.02rem] font-bold text-byte-navy group-hover:text-lab-coral-dark">
+          Bài toán khác? Cứ gửi thử →
+        </span>
+      </a>
+    </div>
+  </section>
+
+  <!-- ================= QUY TRÌNH + FORM ================= -->
+  <section id="gui-yeu-cau" aria-labelledby="request" class="container-page pt-20">
+    <div class="grid gap-10 lg:grid-cols-[0.85fr_1.15fr]">
+      <div>
+        <p class="font-mono text-[11px] tracking-[0.18em] text-lab-coral-dark uppercase">Quy trình 3 bước</p>
+        <h2 id="request" class="mt-2 font-heading text-2xl font-bold text-byte-navy md:text-3xl">
+          Gửi bài toán, phần còn lại để ByteLab lo
+        </h2>
+        <ol class="mt-7 space-y-6">
+          {
+            steps.map((s, index) => (
+              <li class="flex gap-4">
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-byte-navy font-mono text-[12px] font-semibold text-white">
+                  {index + 1}
+                </span>
+                <div>
+                  <h3 class="font-heading text-[1rem] font-bold text-byte-navy">{s.title}</h3>
+                  <p class="mt-1 text-sm leading-relaxed text-slate-gray">{s.body}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+        <p class="mt-8 rounded-xl border border-slate-200 bg-white px-4 py-3 text-[13px] leading-relaxed text-slate-gray">
+          <strong class="font-semibold text-byte-navy">Lưu ý bảo mật:</strong> không gửi mật khẩu hay API
+          key qua form. Khi cần truy cập hệ thống, ByteLab sẽ hướng dẫn cách cấp quyền tạm thời.
+        </p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-card md:p-8">
+        <form id="service-form" data-webhook={webhookUrl} data-email={site.email} novalidate>
+          <div class="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label for="sf-name" class="text-[13px] font-semibold text-byte-navy">Họ tên</label>
+              <input
+                id="sf-name"
+                name="name"
+                type="text"
+                required
+                autocomplete="name"
+                maxlength="100"
+                class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-byte-navy placeholder:text-slate-400 focus:border-lab-coral focus:outline-none"
+                placeholder="Nguyễn Văn A"
+              />
+            </div>
+            <div>
+              <label for="sf-plan" class="text-[13px] font-semibold text-byte-navy">Chọn gói</label>
+              <select
+                id="sf-plan"
+                name="plan"
+                class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-byte-navy focus:border-lab-coral focus:outline-none"
+              >
+                {
+                  plans.map((p) => (
+                    <option value={p.id} selected={p.featured}>
+                      {p.name} — {p.price} {p.unit}
+                    </option>
+                  ))
+                }
+                <option value="chua-ro">Chưa rõ, nhờ tư vấn</option>
+              </select>
+            </div>
+          </div>
+
+          <fieldset class="mt-5">
+            <legend class="text-[13px] font-semibold text-byte-navy">Liên hệ qua</legend>
+            <div class="mt-1.5 grid gap-3 sm:grid-cols-[auto_1fr]">
+              <div class="flex rounded-xl border border-slate-300 p-1" role="radiogroup">
+                {
+                  ['Zalo', 'Telegram', 'Email'].map((c, i) => (
+                    <label class="cursor-pointer">
+                      <input type="radio" name="channel" value={c} checked={i === 0} class="peer sr-only" />
+                      <span class="block rounded-lg px-3 py-1.5 text-[13px] font-medium text-slate-gray peer-checked:bg-byte-navy peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-lab-coral">
+                        {c}
+                      </span>
+                    </label>
+                  ))
+                }
+              </div>
+              <input
+                id="sf-contact"
+                name="contact"
+                type="text"
+                required
+                maxlength="120"
+                aria-label="Thông tin liên hệ"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-byte-navy placeholder:text-slate-400 focus:border-lab-coral focus:outline-none"
+                placeholder="Số điện thoại Zalo"
+              />
+            </div>
+          </fieldset>
+
+          <div class="mt-5">
+            <label for="sf-desc" class="text-[13px] font-semibold text-byte-navy">Mô tả ngắn bài toán</label>
+            <textarea
+              id="sf-desc"
+              name="description"
+              required
+              rows="5"
+              maxlength="2000"
+              class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-byte-navy placeholder:text-slate-400 focus:border-lab-coral focus:outline-none"
+              placeholder="Ví dụ: workflow n8n đọc Gmail rồi ghi Google Sheets bị lỗi 401 từ hôm qua, đã thử tạo lại credential nhưng vẫn lỗi."
+            ></textarea>
+          </div>
+
+          <!-- Honeypot chống bot: người thật không thấy ô này -->
+          <div class="hidden" aria-hidden="true">
+            <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+          </div>
+
+          <p id="sf-error" class="mt-4 hidden text-[13px] font-medium text-lab-coral-dark" role="alert"></p>
+
+          <button
+            type="submit"
+            class="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-lab-coral px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-lab-coral-dark disabled:cursor-wait disabled:opacity-70"
+          >
+            <span data-label>Gửi bài toán</span>
+          </button>
+          <p class="mt-3 text-center text-[12px] text-slate-gray">
+            Thông tin chỉ dùng để liên hệ lại về bài toán của bạn.
+          </p>
+        </form>
+
+        <!-- Gửi thành công qua webhook -->
+        <div id="sf-success" class="hidden text-center" role="status" tabindex="-1">
+          <p class="text-4xl" aria-hidden="true">☕</p>
+          <h3 class="mt-3 font-heading text-xl font-bold text-byte-navy">Đã nhận bài toán của bạn</h3>
+          <p class="mt-2 text-sm leading-relaxed text-slate-gray">
+            ByteLab sẽ liên hệ lại qua kênh bạn đã chọn sớm nhất có thể.
+          </p>
+        </div>
+
+        <!-- Fallback: chưa gắn webhook hoặc webhook lỗi -->
+        <div id="sf-fallback" class="hidden" role="status" tabindex="-1">
+          <h3 class="font-heading text-lg font-bold text-byte-navy">Gửi giúp ByteLab nội dung này nhé</h3>
+          <p class="mt-2 text-sm leading-relaxed text-slate-gray">
+            Form chưa gửi tự động được. Bấm{' '}<strong class="font-semibold text-byte-navy">Gửi qua email</strong>{' '}
+            hoặc sao chép nội dung dưới đây và gửi tới{' '}
+            <a href={`mailto:${site.email}`} class="font-semibold text-lab-coral-dark underline underline-offset-2">{site.email}</a>.
+          </p>
+          <pre
+            id="sf-summary"
+            class="mt-4 max-h-64 overflow-auto rounded-xl border border-slate-200 bg-off-white p-4 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-byte-navy"></pre>
+          <div class="mt-4 flex flex-wrap gap-3">
+            <a
+              id="sf-mailto"
+              href={`mailto:${site.email}`}
+              class="inline-flex items-center gap-2 rounded-xl bg-lab-coral px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-lab-coral-dark"
+            >
+              Gửi qua email
+            </a>
+            <button
+              id="sf-copy"
+              type="button"
+              class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-byte-navy transition hover:border-byte-navy/40 hover:bg-slate-50"
+            >
+              Sao chép nội dung
+            </button>
+            <button
+              id="sf-back"
+              type="button"
+              class="text-sm font-semibold text-slate-gray underline-offset-2 hover:underline"
+            >
+              Sửa lại
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('#service-form');
+
+  if (form) {
+    const webhook = form.dataset.webhook ?? '';
+    const email = form.dataset.email ?? '';
+    const planSelect = form.querySelector<HTMLSelectElement>('#sf-plan')!;
+    const contactInput = form.querySelector<HTMLInputElement>('#sf-contact')!;
+    const errorBox = form.querySelector<HTMLParagraphElement>('#sf-error')!;
+    const submitBtn = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const submitLabel = submitBtn.querySelector<HTMLSpanElement>('[data-label]')!;
+    const success = document.querySelector<HTMLDivElement>('#sf-success')!;
+    const fallback = document.querySelector<HTMLDivElement>('#sf-fallback')!;
+    const summaryBox = document.querySelector<HTMLPreElement>('#sf-summary')!;
+    const mailto = document.querySelector<HTMLAnchorElement>('#sf-mailto')!;
+    const copyBtn = document.querySelector<HTMLButtonElement>('#sf-copy')!;
+    const backBtn = document.querySelector<HTMLButtonElement>('#sf-back')!;
+
+    const placeholders: Record<string, { text: string; type: string; autocomplete: string }> = {
+      Zalo: { text: 'Số điện thoại Zalo', type: 'tel', autocomplete: 'tel' },
+      Telegram: { text: '@username Telegram', type: 'text', autocomplete: 'off' },
+      Email: { text: 'ban@congty.vn', type: 'email', autocomplete: 'email' },
+    };
+
+    // Nút "Chọn gói" trên các thẻ giá → chọn sẵn gói trong form
+    document.querySelectorAll<HTMLAnchorElement>('a[data-plan]').forEach((a) => {
+      a.addEventListener('click', () => {
+        planSelect.value = a.dataset.plan ?? planSelect.value;
+      });
+    });
+
+    // Đổi placeholder ô liên hệ theo kênh đã chọn
+    form.querySelectorAll<HTMLInputElement>('input[name="channel"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        const p = placeholders[radio.value];
+        if (!p) return;
+        contactInput.placeholder = p.text;
+        contactInput.type = p.type;
+        contactInput.autocomplete = p.autocomplete as AutoFill;
+      });
+    });
+
+    const showError = (msg: string) => {
+      errorBox.textContent = msg;
+      errorBox.classList.toggle('hidden', !msg);
+    };
+
+    const buildSummary = (d: Record<string, string>) =>
+      [
+        `Họ tên: ${d.name}`,
+        `Liên hệ (${d.channel}): ${d.contact}`,
+        `Gói: ${d.planLabel}`,
+        '',
+        'Mô tả bài toán:',
+        d.description,
+      ].join('\n');
+
+    const showFallback = (summary: string) => {
+      summaryBox.textContent = summary;
+      const subject = 'Mời cà phê setup — bài toán mới';
+      mailto.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(summary)}`;
+      form.classList.add('hidden');
+      fallback.classList.remove('hidden');
+      fallback.focus();
+    };
+
+    copyBtn.addEventListener('click', async () => {
+      const original = copyBtn.textContent;
+      try {
+        await navigator.clipboard.writeText(summaryBox.textContent ?? '');
+        copyBtn.textContent = 'Đã sao chép ✓';
+      } catch {
+        // Trình duyệt chặn clipboard: chọn sẵn đoạn text để người dùng tự copy
+        const range = document.createRange();
+        range.selectNodeContents(summaryBox);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+        copyBtn.textContent = 'Nhấn Ctrl/⌘ + C';
+      }
+      setTimeout(() => (copyBtn.textContent = original), 2500);
+    });
+
+    backBtn.addEventListener('click', () => {
+      fallback.classList.add('hidden');
+      form.classList.remove('hidden');
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      showError('');
+
+      const fd = new FormData(form);
+      if (String(fd.get('website') ?? '')) return; // bot
+
+      const data = {
+        name: String(fd.get('name') ?? '').trim(),
+        channel: String(fd.get('channel') ?? 'Zalo'),
+        contact: String(fd.get('contact') ?? '').trim(),
+        plan: String(fd.get('plan') ?? ''),
+        planLabel: planSelect.selectedOptions[0]?.textContent?.trim() ?? '',
+        description: String(fd.get('description') ?? '').trim(),
+      };
+
+      if (!data.name || !data.contact || !data.description) {
+        showError('Vui lòng điền đủ họ tên, thông tin liên hệ và mô tả bài toán.');
+        return;
+      }
+      if (data.channel === 'Email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contact)) {
+        showError('Địa chỉ email chưa đúng định dạng.');
+        return;
+      }
+
+      const summary = buildSummary(data);
+
+      if (!webhook) {
+        showFallback(summary);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitLabel.textContent = 'Đang gửi…';
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10000);
+        const res = await fetch(webhook, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...data,
+            summary,
+            source: 'bytelab.vn/services',
+            sentAt: new Date().toISOString(),
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        form.reset();
+        form.classList.add('hidden');
+        success.classList.remove('hidden');
+        success.focus();
+      } catch {
+        showFallback(summary);
+      } finally {
+        submitBtn.disabled = false;
+        submitLabel.textContent = 'Gửi bài toán';
+      }
+    });
+  }
+</script>
