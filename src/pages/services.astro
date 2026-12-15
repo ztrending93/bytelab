@@ -5,14 +5,14 @@ import { site } from '../site.config';
 /**
  * Trang dịch vụ "Mời cà phê setup".
  *
- * Form gửi yêu cầu:
- * - Nếu đặt PUBLIC_WEBHOOK_URL (Webhook n8n → Telegram của chủ site) lúc build,
- *   dữ liệu được POST thẳng (application/x-www-form-urlencoded) tới URL đó.
- * - Nếu chưa đặt, hoặc webhook lỗi, form chuyển sang fallback: hiện nội dung
- *   đã soạn sẵn để sao chép, kèm nút mở email tới site.email.
- * URL webhook là public (nằm trong HTML), nên không gắn token bí mật vào nó.
+ * Form gửi yêu cầu POST (application/x-www-form-urlencoded) tới:
+ * - PUBLIC_WEBHOOK_URL nếu đặt lúc build (ví dụ Webhook n8n), hoặc
+ * - mặc định `/api/lien-he`: Cloudflare Pages Function trong `functions/api/lien-he.ts`,
+ *   gửi tin Telegram bằng secret TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID.
+ * Endpoint lỗi hoặc chưa cấu hình → form chuyển sang fallback: hiện nội dung
+ * đã soạn sẵn để sao chép, kèm nút mở email tới site.email.
  */
-const webhookUrl = (import.meta.env.PUBLIC_WEBHOOK_URL ?? '').trim();
+const webhookUrl = (import.meta.env.PUBLIC_WEBHOOK_URL ?? '').trim() || '/api/lien-he';
 
 const pageUrl = `${site.url}/services/`;
 
@@ -613,11 +613,6 @@ const jsonLd = JSON.stringify({
       }
 
       const summary = buildSummary(data);
-
-      if (!webhook) {
-        showFallback(summary);
-        return;
-      }
 
       submitBtn.disabled = true;
       submitLabel.textContent = 'Đang gửi…';

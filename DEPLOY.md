@@ -109,7 +109,9 @@ Trong **Settings → Variables and Secrets**, thêm:
 | --- | --- | --- |
 | `PUBLIC_SITE_URL` | `https://bytelab.vn` | Domain thật. Không có dấu `/` cuối. |
 | `NODE_VERSION` | `22` | Astro 7 cần Node ≥ 22.23.4. |
-| `PUBLIC_WEBHOOK_URL` | *(tùy chọn)* URL Webhook n8n | Form ở `/services` POST dạng form-urlencoded (`name`, `channel`, `contact`, `plan`, `planLabel`, `description`, `summary`, `source`, `sentAt`) tới URL này, n8n chuyển tiếp sang Telegram. Webhook node cần bật **Allowed Origins (CORS)** cho `https://bytelab.vn`. URL lộ trong HTML, nên không gắn token bí mật. Bỏ trống thì form hiện nội dung để sao chép hoặc gửi email. Biến được nhúng lúc build: đổi giá trị thì phải deploy lại. |
+| `TELEGRAM_BOT_TOKEN` | token từ @BotFather | **Secret.** Dùng cho Pages Function `functions/api/lien-he.ts`: form ở `/services` gửi tới `/api/lien-he`, function nhắn Telegram cho chủ site. Thiếu biến → form hiện nội dung để sao chép hoặc gửi email. Đổi secret thì phải deploy lại. |
+| `TELEGRAM_CHAT_ID` | chat id của bạn | **Secret** (hoặc Text). Lấy ở `https://api.telegram.org/bot<TOKEN>/getUpdates` sau khi đã bấm Start với bot. |
+| `PUBLIC_WEBHOOK_URL` | *(tùy chọn, thường để trống)* | Chỉ đặt nếu muốn form gửi sang webhook khác (ví dụ n8n) thay cho `/api/lien-he`. Form POST dạng form-urlencoded; webhook phải cho phép CORS từ `https://bytelab.vn`. Biến nhúng lúc build. |
 
 Đặt cho **cả Production và Preview**. Với preview, Cloudflare tự dùng domain
 `*.pages.dev` — nếu muốn canonical của preview trỏ đúng, tạo biến `PUBLIC_SITE_URL` riêng
