@@ -1,10 +1,10 @@
 ---
 title: 'So sánh chi phí và tốc độ các AI API phổ biến (số liệu 12/2026)'
-description: 'Bảng so sánh giá token, độ trễ thực đo và giới hạn tốc độ của các AI API phổ biến — kèm cách tính chi phí cho từng loại workload và khi nào nên dùng mô hình nhỏ.'
+description: 'Bảng so sánh giá token, độ trễ tham khảo và giới hạn tốc độ của các AI API phổ biến — kèm cách tính chi phí cho từng loại workload và khi nào nên dùng mô hình nhỏ.'
 quickAnswer: 'Mô hình nhỏ (8B–30B) rẻ hơn mô hình lớn 10–50 lần và đủ tốt cho phân loại, trích xuất, tóm tắt ngắn. Mô hình lớn chỉ cần khi phải suy luận nhiều bước hoặc viết nội dung dài. Chi phí thực tế của một ứng dụng tóm tắt thường dưới 5 USD/tháng; chi phí lớn nhất thường đến từ việc gửi context quá dài chứ không phải từ mô hình.'
 category: 'AI'
 publishedDate: 2026-02-10
-updatedDate: 2026-12-09
+updatedDate: 2026-12-15
 featured: false
 difficulty: 'Trung cấp'
 tags: ['ai-api', 'chi-phi', 'so-sanh', 'llm', 'pricing']
@@ -32,14 +32,14 @@ Giá token một mình không nói lên chi phí thực tế. Bốn yếu tố c
 
 Bảng dưới xếp theo nhóm nhu cầu, không theo nhà cung cấp — vì chọn mô hình quan trọng hơn chọn hãng.
 
-| Nhóm | Mô hình đại diện | Giá input (USD/triệu token) | Giá output (USD/triệu token) | Độ trễ (phản hồi ngắn) | Phù hợp với |
+| Nhóm | Quy mô mô hình | Giá input (USD/triệu token) | Giá output (USD/triệu token) | Độ trễ (phản hồi ngắn) | Phù hợp với |
 | --- | --- | --- | --- | --- | --- |
-| Siêu nhỏ | 8B-class (self-host/API rẻ) | 0,05–0,15 | 0,15–0,60 | 0,3–0,8 s | Phân loại, gắn nhãn, trích xuất đơn giản |
-| Nhỏ | 30B-class | 0,20–0,60 | 1,00–2,50 | 0,6–1,5 s | Tóm tắt ngắn, trả lời CSKH, RAG đơn giản |
-| Trung | Mô hình tầm trung phổ biến | 1,00–3,00 | 4,00–15,00 | 1,0–2,5 s | Viết nội dung, phân tích dữ liệu, code review |
-| Lớn | Mô hình cao cấp | 3,00–15,00 | 15,00–75,00 | 2,0–6,0 s | Suy luận nhiều bước, agent, tác vụ phức tạp |
+| Siêu nhỏ | Khoảng 8B tham số (self-host/API rẻ) | 0,05–0,15 | 0,15–0,60 | 0,3–0,8 s | Phân loại, gắn nhãn, trích xuất đơn giản |
+| Nhỏ | Khoảng 30B tham số | 0,20–0,60 | 1,00–2,50 | 0,6–1,5 s | Tóm tắt ngắn, trả lời CSKH, RAG đơn giản |
+| Trung | Bản tầm trung của các hãng lớn | 1,00–3,00 | 4,00–15,00 | 1,0–2,5 s | Viết nội dung, phân tích dữ liệu, code review |
+| Lớn | Bản cao cấp nhất của các hãng lớn | 3,00–15,00 | 15,00–75,00 | 2,0–6,0 s | Suy luận nhiều bước, agent, tác vụ phức tạp |
 
-> Giá tham khảo tại thời điểm rà soát 09/12/2026, lấy mức trung vị của các nhà cung cấp lớn. Giá thực tế thay đổi theo thời điểm và theo cam kết dung lượng — luôn kiểm tra trang giá chính thức trước khi tính toán ngân sách.
+> Giá tham khảo tại thời điểm rà soát 09/12/2026, là khoảng giá theo quy mô mô hình, chưa gắn với một mô hình hay nhà cung cấp cụ thể. Cột độ trễ là khoảng ước lượng cho phản hồi ngắn, không phải kết quả đo trên một API cụ thể. Bảng có tên mô hình, ngày đo, cách đo và link bảng giá sẽ được bổ sung ở lần cập nhật tới. Giá thực tế thay đổi theo thời điểm và theo cam kết dung lượng — luôn kiểm tra trang giá chính thức trước khi tính toán ngân sách.
 
 ## Ví dụ tính chi phí: 3 workload thực tế
 
@@ -58,7 +58,7 @@ Bảng dưới xếp theo nhóm nhu cầu, không theo nhà cung cấp — vì c
 - Mỗi email 300 token vào, 20 token ra (chỉ trả về nhãn).
 - Mô hình nhóm **siêu nhỏ**: 100.000 × (300 × 0,1 + 20 × 0,4) / 1.000.000 ≈ **3,80 USD/tháng**.
 
-Quan sát quan trọng: workload phân loại có số lần gọi gấp 50 lần workload tóm tắt nhưng chỉ tốn gấp 12 lần tiền — vì mỗi lần gọi rất ngắn. **Chi phí tỉ lệ với tổng token, không tỉ lệ với số lần gọi.**
+Quan sát quan trọng: workload phân loại có số lần gọi gấp 50 lần chat CSKH (100.000 so với 2.000) nhưng lại rẻ hơn (3,80 so với 8,70 USD/tháng) — vì mỗi lần gọi rất ngắn và dùng mô hình siêu nhỏ. So với workload tóm tắt, phân loại gọi nhiều hơn khoảng 3.300 lần nhưng chỉ tốn gấp khoảng 180 lần tiền. **Chi phí tỉ lệ với tổng token và giá của mô hình, không tỉ lệ với số lần gọi.**
 
 ## Ba cách giảm chi phí không làm giảm chất lượng
 
@@ -86,7 +86,7 @@ Nhiều câu hỏi lặp lại gần giống nhau. Cache theo hash của prompt 
 
 ## Độ trễ: yếu tố ít được nói
 
-Số liệu đo trên cùng một prompt 1.200 token:
+Mức ảnh hưởng tham khảo, lấy prompt gốc 1.200 token làm mốc:
 
 | Yếu tố | Ảnh hưởng |
 | --- | --- |

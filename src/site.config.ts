@@ -16,6 +16,11 @@ export const site = {
   lang: 'vi',
   email: 'hello@bytelab.vn',
   foundingYear: 2025,
+  /**
+   * Bật khi đã có mã AdSense thật. Khi `false`, mọi <AdSlot> không render gì
+   * để trang không hiện khung "Quảng cáo" trống.
+   */
+  adsEnabled: false,
   social: [
     { label: 'GitHub', href: 'https://github.com/bytelab', icon: 'github' },
     { label: 'YouTube', href: 'https://youtube.com/@bytelab', icon: 'youtube' },
@@ -50,7 +55,7 @@ export const categories: CategoryMeta[] = [
     label: 'Make',
     short: 'Kịch bản no-code',
     description:
-      'So sánh, tối ưu và debug kịch bản Make (Integromat): cách tiết kiệm operations và xử lý lỗi thực tế.',
+      'So sánh, tối ưu và debug kịch bản Make (Integromat): cách tiết kiệm credit (operations) và xử lý lỗi thực tế.',
     icon: 'flow',
   },
   {

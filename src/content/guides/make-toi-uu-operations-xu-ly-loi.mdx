@@ -1,16 +1,16 @@
 ---
 title: 'Cách giảm operations và xử lý lỗi kịch bản Make (Integromat)'
 description: 'Sáu kỹ thuật giảm số operations trong Make — nén bước, tránh lặp module, dùng aggregator — kèm cách đặt Break/Resume, retry và cảnh báo lỗi qua email.'
-quickAnswer: 'Make tính phí theo operations, nên mỗi module chạy trên mỗi bundle đều tốn tiền. Cách giảm hiệu quả nhất là gộp bước bằng router + aggregator, lọc dữ liệu ngay từ nguồn và tránh module lặp. Với kịch bản 6 bước xử lý 200 bản ghi, cách này giảm được 60–80% operations và chi phí tương ứng.'
+quickAnswer: 'Make tính phí bằng credit, và hầu hết module tốn 1 credit mỗi khi xử lý một bundle, nên mỗi module chạy trên mỗi bundle đều tốn tiền. Cách giảm hiệu quả nhất là gộp bước bằng router + aggregator, lọc dữ liệu ngay từ nguồn và tránh module lặp. Với kịch bản 6 bước xử lý 200 bản ghi, cách này giảm được 60–80% operations và credit tương ứng.'
 category: 'Make'
 publishedDate: 2026-01-22
-updatedDate: 2026-12-02
+updatedDate: 2026-12-15
 featured: false
 difficulty: 'Trung cấp'
 tags: ['make', 'integromat', 'toi-uu-chi-phi', 'xu-ly-loi']
 faqs:
   - question: 'Một operation trong Make được tính khi nào?'
-    answer: 'Mỗi lần một module xử lý thành công một bundle dữ liệu được tính là một operation. Module bị lỗi hoặc bị lọc bỏ trước khi chạy không tính. Đây là lý do lọc dữ liệu càng sớm trong kịch bản càng tiết kiệm — module phía sau không chạy với bản ghi đã bị loại.'
+    answer: 'Mỗi lần một module xử lý thành công một bundle dữ liệu được tính là một operation. Module bị lỗi hoặc bị lọc bỏ trước khi chạy không tính. Từ 27/8/2025, Make tính phí bằng credit thay cho operation; với hầu hết module, 1 operation tốn 1 credit (một số module AI tính credit theo token, dung lượng file hoặc thời gian chạy). Đây là lý do lọc dữ liệu càng sớm trong kịch bản càng tiết kiệm — module phía sau không chạy với bản ghi đã bị loại.'
   - question: 'Làm sao biết kịch bản đang tốn bao nhiêu operations?'
     answer: 'Mở phần Operations trong màn hình kịch bản: Make hiển thị số operations theo từng module trong 30 ngày gần nhất. Module nào chiếm phần lớn là nơi cần tối ưu trước. Đừng tối ưu theo cảm giác.'
   - question: 'Kịch bản lỗi giữa chừng thì có mất dữ liệu không?'
@@ -20,6 +20,8 @@ faqs:
 ---
 
 ## Vì sao hóa đơn Make tăng nhanh hơn tưởng tượng
+
+> Từ 27/8/2025, Make tính phí bằng **credit** thay cho operation ([nguồn](https://help.make.com/coming-soon-credits-as-new-billing-unit-in-make)). Với hầu hết module, 1 operation tốn 1 credit, nên mọi kỹ thuật giảm operations trong bài cũng giảm credit tương ứng.
 
 Một kịch bản 8 bước chạy hằng ngày với 50 bản ghi không tốn 8 operations, mà tốn khoảng **400**. Mỗi bản ghi đi qua mỗi module một lần. Khi số bundle tăng, chi phí tăng tuyến tính theo số bản ghi — không theo số lần chạy kịch bản.
 
