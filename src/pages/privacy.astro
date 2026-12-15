@@ -1,0 +1,310 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../site.config';
+
+/**
+ * Chính sách bảo mật — viết theo nội dung bắt buộc của Google AdSense
+ * (support.google.com/adsense/answer/1348695) và Luật Bảo vệ dữ liệu cá nhân
+ * số 91/2025/QH15 (hiệu lực 1/1/2026).
+ *
+ * Khi đổi cách site thu thập dữ liệu (thêm analytics, newsletter, bật AdSense
+ * với CMP...), cập nhật nội dung tương ứng và ngày `updated` bên dưới.
+ */
+const updated = { iso: '2026-12-15', label: '15/12/2026' };
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: 'Chính sách bảo mật',
+  url: `${site.url}/privacy/`,
+  inLanguage: site.lang,
+  dateModified: updated.iso,
+  isPartOf: { '@id': `${site.url}/#website` },
+  publisher: { '@id': `${site.url}/#organization` },
+});
+
+const toc = [
+  { id: 'pham-vi', label: '1. Phạm vi áp dụng' },
+  { id: 'du-lieu-thu-thap', label: '2. Dữ liệu chúng tôi thu thập' },
+  { id: 'muc-dich', label: '3. Mục đích sử dụng' },
+  { id: 'cookie', label: '4. Cookie và công nghệ tương tự' },
+  { id: 'quang-cao', label: '5. Quảng cáo Google AdSense' },
+  { id: 'ben-thu-ba', label: '6. Dịch vụ bên thứ ba' },
+  { id: 'luu-tru', label: '7. Lưu trữ và bảo vệ dữ liệu' },
+  { id: 'quyen', label: '8. Quyền của bạn' },
+  { id: 'tre-em', label: '9. Trẻ em' },
+  { id: 'lien-ket-ngoai', label: '10. Liên kết tới website khác' },
+  { id: 'thay-doi', label: '11. Thay đổi chính sách' },
+  { id: 'lien-he', label: '12. Liên hệ' },
+];
+---
+
+<BaseLayout
+  title="Chính sách bảo mật"
+  description="ByteLab thu thập dữ liệu gì, dùng cookie và quảng cáo Google AdSense ra sao, lưu trữ bao lâu và cách bạn yêu cầu xem, sửa hoặc xóa dữ liệu cá nhân."
+  jsonLd={jsonLd}
+>
+  <header class="border-b border-slate-200 bg-white">
+    <div class="container-page py-12 md:py-16">
+      <p class="font-mono text-[11px] tracking-[0.18em] text-lab-coral-dark uppercase">Pháp lý</p>
+      <h1 class="mt-3 max-w-3xl font-heading text-[2.1rem] leading-tight font-bold text-byte-navy md:text-[2.75rem]">
+        Chính sách bảo mật
+      </h1>
+      <p class="mt-4 max-w-2xl text-[1.02rem] leading-relaxed text-slate-gray">
+        Trang này giải thích {site.name} ({site.url.replace(/^https?:\/\//, '')}) thu thập dữ liệu
+        gì khi bạn đọc bài, tải file hoặc gửi form, dùng cookie và quảng cáo như thế nào, và bạn có
+        quyền gì với dữ liệu của mình.
+      </p>
+      <p class="mt-4 font-mono text-xs text-slate-gray">
+        Cập nhật lần cuối: <time datetime={updated.iso}>{updated.label}</time>
+      </p>
+    </div>
+  </header>
+
+  <section class="container-page py-12">
+    <div class="grid gap-10 lg:grid-cols-[1fr_260px]">
+      <article class="prose-byte max-w-3xl">
+        <h2 id="pham-vi">1. Phạm vi áp dụng</h2>
+        <p>
+          Chính sách này áp dụng cho mọi trang thuộc tên miền {site.url.replace(/^https?:\/\//, '')},
+          bao gồm bài hướng dẫn, trang tài nguyên tải về và form dịch vụ “Mời cà phê setup”. Chúng
+          tôi xử lý dữ liệu cá nhân theo Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 và các văn bản
+          hướng dẫn thi hành. Khi tiếp tục sử dụng website, bạn đồng ý với cách xử lý dữ liệu mô tả
+          dưới đây.
+        </p>
+
+        <h2 id="du-lieu-thu-thap">2. Dữ liệu chúng tôi thu thập</h2>
+        <h3>2.1. Dữ liệu bạn chủ động cung cấp</h3>
+        <p>
+          Khi gửi form trên trang <a href="/services">Dịch vụ</a>, bạn cung cấp: họ tên, gói dịch vụ
+          quan tâm, kênh liên hệ và thông tin liên hệ (số điện thoại Zalo, Telegram hoặc email), cùng
+          mô tả ngắn về bài toán. Khi gửi email cho chúng tôi, chúng tôi nhận địa chỉ email và nội
+          dung thư của bạn.
+        </p>
+        <p>
+          Đọc bài và tải file không cần đăng ký tài khoản hay để lại email. Vui lòng không gửi mật
+          khẩu, API key, token hay dữ liệu nhạy cảm qua form hoặc email.
+        </p>
+
+        <h3>2.2. Dữ liệu thu thập tự động</h3>
+        <p>
+          Như mọi website, máy chủ ghi nhận một số thông tin kỹ thuật khi trình duyệt của bạn tải
+          trang: địa chỉ IP, loại trình duyệt và hệ điều hành, trang đã xem, trang giới thiệu
+          (referrer) và thời điểm truy cập. Các thông tin này được nhà cung cấp hạ tầng xử lý để
+          phân phối nội dung, chống tấn công và thống kê tổng hợp. Chúng tôi không dùng chúng để xác
+          định danh tính từng người đọc.
+        </p>
+
+        <h2 id="muc-dich">3. Mục đích sử dụng</h2>
+        <ul>
+          <li>Trả lời yêu cầu hỗ trợ, báo giá và liên hệ lại với bạn qua kênh bạn đã chọn.</li>
+          <li>Vận hành, bảo mật website và chống spam, chống bot cho form liên hệ.</li>
+          <li>Hiểu bài viết nào hữu ích để cải thiện nội dung (chỉ dùng số liệu tổng hợp).</li>
+          <li>Hiển thị quảng cáo giúp duy trì nội dung miễn phí (xem mục 5).</li>
+          <li>Tuân thủ nghĩa vụ pháp lý khi có yêu cầu hợp lệ từ cơ quan nhà nước có thẩm quyền.</li>
+        </ul>
+        <p>
+          <strong>Chúng tôi không bán, cho thuê hay trao đổi dữ liệu cá nhân của bạn</strong> cho bất
+          kỳ bên nào vì mục đích thương mại.
+        </p>
+
+        <h2 id="cookie">4. Cookie và công nghệ tương tự</h2>
+        <p>
+          Cookie là tệp văn bản nhỏ mà website lưu trên trình duyệt của bạn. Bản thân {site.name}{' '}
+          không đặt cookie để theo dõi bạn. Cookie trên website đến từ các dịch vụ bên thứ ba sau:
+        </p>
+        <ul>
+          <li>
+            <strong>Cookie cần thiết:</strong> do Cloudflare đặt để bảo mật và chống bot (ví dụ khi
+            bạn gửi form có kiểm tra Cloudflare Turnstile).
+          </li>
+          <li>
+            <strong>Cookie quảng cáo:</strong> do Google và đối tác quảng cáo đặt khi website hiển
+            thị quảng cáo Google AdSense.
+          </li>
+        </ul>
+        <p>
+          Bạn có thể chặn hoặc xóa cookie trong phần cài đặt trình duyệt. Việc chặn cookie cần
+          thiết có thể khiến form liên hệ không gửi được.
+        </p>
+
+        <h2 id="quang-cao">5. Quảng cáo Google AdSense</h2>
+        <p>
+          {site.name} sử dụng (hoặc có thể sử dụng) Google AdSense để hiển thị quảng cáo. Liên quan
+          đến quảng cáo này:
+        </p>
+        <ul>
+          <li>
+            Các nhà cung cấp bên thứ ba, bao gồm Google, sử dụng cookie để phân phát quảng cáo dựa
+            trên những lần truy cập trước đây của bạn vào website này hoặc các website khác.
+          </li>
+          <li>
+            Việc Google sử dụng cookie quảng cáo cho phép Google và các đối tác của Google phân phát
+            quảng cáo cho bạn dựa trên lượt truy cập của bạn vào website này và/hoặc các website
+            khác trên Internet.
+          </li>
+          <li>
+            Bạn có thể chọn không nhận quảng cáo được cá nhân hóa bằng cách truy cập{' '}
+            <a href="https://adssettings.google.com" rel="noopener noreferrer" target="_blank">
+              Cài đặt quảng cáo của Google</a
+            >. Bạn cũng có thể từ chối cookie của các nhà cung cấp bên thứ ba khác dùng cho quảng cáo
+            cá nhân hóa tại{' '}
+            <a href="https://www.aboutads.info/choices/" rel="noopener noreferrer" target="_blank"
+              >www.aboutads.info</a
+            >.
+          </li>
+          <li>
+            Nếu bạn từ chối quảng cáo cá nhân hóa, bạn vẫn thấy quảng cáo, nhưng quảng cáo sẽ dựa
+            trên ngữ cảnh trang (ví dụ chủ đề bài viết) thay vì lịch sử duyệt web của bạn.
+          </li>
+        </ul>
+        <p>
+          Tìm hiểu cách Google xử lý dữ liệu khi bạn dùng website của đối tác tại{' '}
+          <a
+            href="https://policies.google.com/technologies/partner-sites"
+            rel="noopener noreferrer"
+            target="_blank">policies.google.com/technologies/partner-sites</a
+          >
+          {' '}và{' '}
+          <a href="https://policies.google.com/privacy" rel="noopener noreferrer" target="_blank"
+            >Chính sách quyền riêng tư của Google</a
+          >. Với người dùng tại Khu vực kinh tế châu Âu (EEA), Vương quốc Anh và Thụy Sĩ, website sẽ
+          hỏi sự đồng ý trước khi dùng cookie quảng cáo, thông qua nền tảng quản lý sự đồng ý (CMP)
+          được Google chứng nhận.
+        </p>
+
+        <h2 id="ben-thu-ba">6. Dịch vụ bên thứ ba</h2>
+        <p>
+          Để vận hành website, một phần dữ liệu được xử lý bởi các nhà cung cấp dưới đây, mỗi bên
+          có chính sách bảo mật riêng:
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Nhà cung cấp</th>
+              <th>Vai trò</th>
+              <th>Dữ liệu liên quan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener noreferrer" target="_blank"
+                  >Cloudflare</a
+                >
+              </td>
+              <td>Lưu trữ website (Pages), xử lý form, chống bot (Turnstile)</td>
+              <td>Địa chỉ IP, thông tin trình duyệt, nội dung form khi gửi</td>
+            </tr>
+            <tr>
+              <td>
+                <a href="https://telegram.org/privacy" rel="noopener noreferrer" target="_blank">Telegram</a>
+              </td>
+              <td>Nhận thông báo khi có yêu cầu mới từ form dịch vụ</td>
+              <td>Nội dung bạn điền trong form</td>
+            </tr>
+            <tr>
+              <td>
+                <a href="https://policies.google.com/privacy" rel="noopener noreferrer" target="_blank"
+                  >Google</a
+                >
+              </td>
+              <td>Quảng cáo AdSense</td>
+              <td>Cookie quảng cáo, địa chỉ IP, thông tin thiết bị</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Các nhà cung cấp này có thể đặt máy chủ ở ngoài Việt Nam, nên dữ liệu có thể được chuyển
+          ra nước ngoài để xử lý. Chúng tôi chỉ chọn nhà cung cấp có cam kết bảo mật công khai.
+        </p>
+
+        <h2 id="luu-tru">7. Lưu trữ và bảo vệ dữ liệu</h2>
+        <ul>
+          <li>
+            Thông tin gửi qua form và email được giữ trong thời gian cần thiết để trao đổi và thực
+            hiện công việc, và không quá 12 tháng sau lần liên hệ cuối, trừ khi pháp luật yêu cầu
+            lưu lâu hơn.
+          </li>
+          <li>
+            Website chỉ chạy qua HTTPS. Form có kiểm tra chống bot, giới hạn độ dài dữ liệu và chỉ
+            nhận yêu cầu gửi từ chính website.
+          </li>
+          <li>
+            Chỉ người vận hành {site.name} truy cập được dữ liệu liên hệ của bạn.
+          </li>
+        </ul>
+        <p>
+          Không có hệ thống nào an toàn tuyệt đối. Nếu xảy ra sự cố lộ lọt dữ liệu, chúng tôi sẽ
+          thông báo cho người bị ảnh hưởng và cơ quan có thẩm quyền theo quy định pháp luật.
+        </p>
+
+        <h2 id="quyen">8. Quyền của bạn</h2>
+        <p>Theo Luật Bảo vệ dữ liệu cá nhân, bạn có quyền:</p>
+        <ul>
+          <li>Được biết dữ liệu nào của bạn đang được xử lý và vì mục đích gì.</li>
+          <li>Xem, yêu cầu chỉnh sửa hoặc cung cấp bản sao dữ liệu của bạn.</li>
+          <li>Rút lại sự đồng ý và yêu cầu xóa dữ liệu của bạn.</li>
+          <li>Phản đối hoặc yêu cầu hạn chế việc xử lý dữ liệu.</li>
+          <li>Khiếu nại, tố cáo hoặc khởi kiện theo quy định pháp luật.</li>
+        </ul>
+        <p>
+          Để thực hiện các quyền này, hãy email tới{' '}
+          <a href={`mailto:${site.email}`}>{site.email}</a>. Chúng tôi phản hồi trong thời hạn pháp
+          luật quy định và có thể cần xác minh bạn là chủ của dữ liệu trước khi xử lý yêu cầu.
+        </p>
+
+        <h2 id="tre-em">9. Trẻ em</h2>
+        <p>
+          Nội dung của {site.name} dành cho người đi làm và người học kỹ thuật. Chúng tôi không cố ý
+          thu thập dữ liệu của trẻ em dưới 16 tuổi. Nếu bạn là cha mẹ hoặc người giám hộ và biết trẻ
+          đã gửi thông tin cho chúng tôi, hãy liên hệ để chúng tôi xóa.
+        </p>
+
+        <h2 id="lien-ket-ngoai">10. Liên kết tới website khác</h2>
+        <p>
+          Bài viết có thể chứa liên kết tới tài liệu chính thức, công cụ hoặc liên kết affiliate (xem
+          {' '}<a href="/about">Minh bạch affiliate</a>). Khi bạn rời {site.name}, chính sách bảo mật
+          của website đích sẽ áp dụng. Chúng tôi không chịu trách nhiệm về cách các website đó xử lý
+          dữ liệu.
+        </p>
+
+        <h2 id="thay-doi">11. Thay đổi chính sách</h2>
+        <p>
+          Chúng tôi có thể cập nhật chính sách này khi thay đổi dịch vụ hoặc khi pháp luật thay đổi.
+          Ngày cập nhật lần cuối luôn ghi ở đầu trang. Với thay đổi quan trọng, chúng tôi sẽ thông
+          báo rõ trên website.
+        </p>
+
+        <h2 id="lien-he">12. Liên hệ</h2>
+        <p>
+          Mọi câu hỏi về chính sách bảo mật hoặc yêu cầu liên quan đến dữ liệu cá nhân, vui lòng gửi
+          tới <a href={`mailto:${site.email}`}>{site.email}</a>.
+        </p>
+      </article>
+
+      <aside class="hidden lg:block">
+        <nav
+          aria-label="Mục lục"
+          class="sticky top-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-card"
+        >
+          <p class="font-mono text-[11px] tracking-[0.16em] text-slate-gray uppercase">Mục lục</p>
+          <ol class="mt-3 space-y-2 text-sm">
+            {
+              toc.map((t) => (
+                <li>
+                  <a
+                    href={`#${t.id}`}
+                    class="text-slate-gray transition-colors hover:text-lab-coral-dark"
+                  >
+                    {t.label}
+                  </a>
+                </li>
+              ))
+            }
+          </ol>
+        </nav>
+      </aside>
+    </div>
+  </section>
+</BaseLayout>

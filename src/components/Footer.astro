@@ -93,7 +93,12 @@ const year = new Date().getFullYear();
     <div
       class="container-page flex flex-col gap-2 py-6 text-xs text-slate-gray sm:flex-row sm:items-center sm:justify-between"
     >
-      <p>© {year} ByteLab. Nội dung được chia sẻ cho mục đích học tập.</p>
+      <p>
+        © {year} ByteLab. Nội dung được chia sẻ cho mục đích học tập.{' '}
+        <a href="/privacy" class="underline-offset-2 hover:text-lab-coral-dark hover:underline">
+          Chính sách bảo mật
+        </a>
+      </p>
       <p class="font-mono">Built with Astro · Deployed on Cloudflare Pages</p>
     </div>
   </div>
