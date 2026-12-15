@@ -19,6 +19,17 @@ export interface Resource {
  */
 export const resources: Resource[] = [
   {
+    slug: 'website-0d-starter',
+    title: 'website-0d-starter.zip',
+    description:
+      'Bộ khung website Astro tối giản để chạy miễn phí trên Cloudflare Pages: trang chủ tự liệt kê bài, bài mẫu Markdown, favicon, robots.txt, _headers, .nvmrc và canonical theo PUBLIC_SITE_URL. Đã build thử trên Node 22.',
+    url: '/downloads/website-0d-starter.zip',
+    category: 'Automation',
+    guideSlug: 'tao-website-0d-astro-cloudflare-pages',
+    guideTitle: 'Tạo website với chi phí 0đ, không thể đơn giản hơn: Astro, GitHub và Cloudflare Pages',
+    updated: '2026-12-15',
+  },
+  {
     slug: 'tong-hop-hoa-don-xml',
     title: 'tong-hop-hoa-don-xml.py',
     description:
