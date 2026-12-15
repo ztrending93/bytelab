@@ -111,6 +111,8 @@ Trong **Settings → Variables and Secrets**, thêm:
 | `NODE_VERSION` | `22` | Astro 7 cần Node ≥ 22.23.4. |
 | `TELEGRAM_BOT_TOKEN` | token từ @BotFather | **Secret.** Dùng cho Pages Function `functions/api/lien-he.ts`: form ở `/services` gửi tới `/api/lien-he`, function nhắn Telegram cho chủ site. Thiếu biến → form hiện nội dung để sao chép hoặc gửi email. Đổi secret thì phải deploy lại. |
 | `TELEGRAM_CHAT_ID` | chat id của bạn | **Secret** (hoặc Text). Lấy ở `https://api.telegram.org/bot<TOKEN>/getUpdates` sau khi đã bấm Start với bot. |
+| `TURNSTILE_SECRET_KEY` | secret key của widget Turnstile | **Secret.** Chống bot cho form ở `/services`. Lấy ở Cloudflare → **Turnstile** → widget *ByteLab form lien he*. Thiếu biến → function bỏ qua bước xác minh. Đổi secret thì phải deploy lại. |
+| `PUBLIC_TURNSTILE_SITE_KEY` | *(tùy chọn)* | Site key công khai, mặc định đã có trong `src/pages/services.astro`. Chỉ đặt khi đổi widget. Widget chỉ chạy trên `bytelab.vn`; trên `*.pages.dev` form chuyển sang sao chép / gửi email. |
 | `PUBLIC_WEBHOOK_URL` | *(tùy chọn, thường để trống)* | Chỉ đặt nếu muốn form gửi sang webhook khác (ví dụ n8n) thay cho `/api/lien-he`. Form POST dạng form-urlencoded; webhook phải cho phép CORS từ `https://bytelab.vn`. Biến nhúng lúc build. |
 
 Đặt cho **cả Production và Preview**. Với preview, Cloudflare tự dùng domain
