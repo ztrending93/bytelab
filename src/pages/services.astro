@@ -11,8 +11,15 @@ import { site } from '../site.config';
  *   gửi tin Telegram bằng secret TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID.
  * Endpoint lỗi hoặc chưa cấu hình → form chuyển sang fallback: hiện nội dung
  * đã soạn sẵn để sao chép, kèm nút mở email tới site.email.
+ *
+ * Chống bot: widget Cloudflare Turnstile, chỉ bật với `/api/lien-he` vì function đó
+ * xác minh token bằng secret TURNSTILE_SECRET_KEY. Site key là khóa công khai.
  */
-const webhookUrl = (import.meta.env.PUBLIC_WEBHOOK_URL ?? '').trim() || '/api/lien-he';
+const customWebhook = (import.meta.env.PUBLIC_WEBHOOK_URL ?? '').trim();
+const webhookUrl = customWebhook || '/api/lien-he';
+const turnstileSiteKey = customWebhook
+  ? ''
+  : (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim() || '0x4AAAAAAGwjIPCixZZx3kkR';
 
 const pageUrl = `${site.url}/services/`;
 
@@ -357,7 +364,13 @@ const jsonLd = JSON.stringify({
       </div>
 
       <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-card md:p-8">
-        <form id="service-form" data-webhook={webhookUrl} data-email={site.email} novalidate>
+        <form
+          id="service-form"
+          data-webhook={webhookUrl}
+          data-email={site.email}
+          data-turnstile={turnstileSiteKey}
+          novalidate
+        >
           <div class="grid gap-5 sm:grid-cols-2">
             <div>
               <label for="sf-name" class="text-[13px] font-semibold text-byte-navy">Họ tên</label>
@@ -436,6 +449,9 @@ const jsonLd = JSON.stringify({
           <div class="hidden" aria-hidden="true">
             <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
           </div>
+
+          <!-- Turnstile: chỉ hiện khi Cloudflare cần khách bấm xác minh -->
+          <div id="sf-turnstile" class="mt-4"></div>
 
           <p id="sf-error" class="mt-4 hidden text-[13px] font-medium text-lab-coral-dark" role="alert"></p>
 
@@ -516,6 +532,71 @@ const jsonLd = JSON.stringify({
     const mailto = document.querySelector<HTMLAnchorElement>('#sf-mailto')!;
     const copyBtn = document.querySelector<HTMLButtonElement>('#sf-copy')!;
     const backBtn = document.querySelector<HTMLButtonElement>('#sf-back')!;
+
+    // ---- Cloudflare Turnstile (chống bot) ----
+    interface TurnstileApi {
+      render(el: HTMLElement, options: Record<string, unknown>): string | undefined;
+      reset(id: string): void;
+      getResponse(id: string): string | undefined;
+    }
+    const getTurnstile = () => (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+    const turnstileKey = form.dataset.turnstile ?? '';
+    const turnstileBox = form.querySelector<HTMLDivElement>('#sf-turnstile')!;
+    let turnstileId: string | undefined;
+    let turnstileFailed = false;
+    let turnstileRequested = false;
+
+    const loadTurnstile = () => {
+      if (!turnstileKey || turnstileRequested) return;
+      turnstileRequested = true;
+      const script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.onerror = () => (turnstileFailed = true);
+      script.onload = () => {
+        turnstileId = getTurnstile()?.render(turnstileBox, {
+          sitekey: turnstileKey,
+          action: 'lien-he', // phải khớp TURNSTILE_ACTION trong functions/api/lien-he.ts
+          theme: 'light',
+          size: 'flexible',
+          appearance: 'interaction-only',
+          callback: () => (turnstileFailed = false),
+          'error-callback': () => {
+            turnstileFailed = true;
+            return true;
+          },
+        });
+        if (!turnstileId) turnstileFailed = true;
+      };
+      document.head.append(script);
+    };
+
+    // Chỉ tải script khi khách sắp xem tới form, để không làm chậm phần đầu trang.
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          observer.disconnect();
+          loadTurnstile();
+        },
+        { rootMargin: '400px' },
+      );
+      observer.observe(form);
+    } else {
+      loadTurnstile();
+    }
+
+    /** Chờ token tối đa `ms`. Trả '' nếu widget lỗi hoặc khách chưa xác minh xong. */
+    const waitForToken = async (ms: number): Promise<string> => {
+      loadTurnstile();
+      const deadline = Date.now() + ms;
+      for (;;) {
+        const token = turnstileId ? getTurnstile()?.getResponse(turnstileId) : '';
+        if (token) return token;
+        if (turnstileFailed || Date.now() >= deadline) return '';
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+    };
 
     const placeholders: Record<string, { text: string; type: string; autocomplete: string }> = {
       Zalo: { text: 'Số điện thoại Zalo', type: 'tel', autocomplete: 'tel' },
@@ -617,6 +698,15 @@ const jsonLd = JSON.stringify({
       submitBtn.disabled = true;
       submitLabel.textContent = 'Đang gửi…';
       try {
+        let token = '';
+        if (turnstileKey) {
+          token = await waitForToken(8000);
+          if (!token && turnstileId && !turnstileFailed) {
+            showError('Vui lòng hoàn tất bước xác minh phía trên nút gửi rồi bấm gửi lại.');
+            return;
+          }
+          if (!token) throw new Error('turnstile');
+        }
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 10000);
         const res = await fetch(webhook, {
@@ -628,6 +718,7 @@ const jsonLd = JSON.stringify({
             summary,
             source: 'bytelab.vn/services',
             sentAt: new Date().toISOString(),
+            ...(token && { 'cf-turnstile-response': token }),
           }),
           signal: controller.signal,
         });
@@ -639,6 +730,11 @@ const jsonLd = JSON.stringify({
         success.focus();
       } catch {
         showFallback(summary);
+        // Token chỉ dùng được một lần: lấy token mới phòng khi khách bấm "Sửa lại".
+        if (turnstileId) {
+          turnstileFailed = false;
+          getTurnstile()?.reset(turnstileId);
+        }
       } finally {
         submitBtn.disabled = false;
         submitLabel.textContent = 'Gửi bài toán';

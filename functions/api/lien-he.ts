@@ -9,11 +9,14 @@
  *   TELEGRAM_CHAT_ID    chat id của chủ site (hoặc của nhóm nhận thông báo)
  * Thiếu một trong hai biến → trả 503, form phía trình duyệt tự chuyển sang
  * chế độ sao chép / gửi email.
+ *   TURNSTILE_SECRET_KEY  secret key của widget Turnstile (chống bot)
+ * Thiếu biến này → bỏ qua bước xác minh (chỉ ghi cảnh báo vào log), form vẫn gửi được.
  */
 
 interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
+  TURNSTILE_SECRET_KEY?: string;
 }
 
 interface PagesContext {
@@ -40,6 +43,43 @@ const json = (status: number, body: Record<string, unknown>) =>
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Phải khớp `action` khi render widget ở src/pages/services.astro. */
+const TURNSTILE_ACTION = 'lien-he';
+const TURNSTILE_TOKEN_MAX = 2048;
+
+type TurnstileResult = 'ok' | 'rejected' | 'unavailable';
+
+/** Xác minh token Turnstile phía server. Token chỉ dùng được một lần, hết hạn sau 5 phút. */
+async function verifyTurnstile(token: string, secret: string, ip: string | null): Promise<TurnstileResult> {
+  if (!token || token.length > TURNSTILE_TOKEN_MAX) return 'rejected';
+
+  const body = new URLSearchParams({ secret, response: token });
+  if (ip) body.set('remoteip', ip);
+
+  try {
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      body,
+      signal: AbortSignal.timeout(5000),
+    });
+    const result = (await res.json()) as {
+      success?: boolean;
+      action?: string;
+      'error-codes'?: string[];
+    };
+    if (result.success && result.action === TURNSTILE_ACTION) return 'ok';
+
+    const codes = result['error-codes'] ?? [];
+    console.warn('Turnstile rejected', codes.join(',') || `action=${result.action}`);
+    // Lỗi cấu hình hoặc lỗi phía Cloudflare, không phải lỗi của khách.
+    const ourFault = ['missing-input-secret', 'invalid-input-secret', 'internal-error'];
+    return codes.some((c) => ourFault.includes(c)) ? 'unavailable' : 'rejected';
+  } catch (err) {
+    console.error('Turnstile siteverify error', err);
+    return 'unavailable';
+  }
+}
 
 export async function onRequestPost({ request, env }: PagesContext): Promise<Response> {
   // Chỉ nhận request từ chính site (chặn trang khác dùng endpoint này để spam).
@@ -74,6 +114,18 @@ export async function onRequestPost({ request, env }: PagesContext): Promise<Res
   const chatId = env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) {
     return json(503, { ok: false, error: 'not_configured' });
+  }
+
+  if (env.TURNSTILE_SECRET_KEY) {
+    const verdict = await verifyTurnstile(
+      String(form.get('cf-turnstile-response') ?? ''),
+      env.TURNSTILE_SECRET_KEY,
+      request.headers.get('CF-Connecting-IP'),
+    );
+    if (verdict === 'rejected') return json(403, { ok: false, error: 'turnstile' });
+    if (verdict === 'unavailable') return json(503, { ok: false, error: 'turnstile_unavailable' });
+  } else {
+    console.warn('TURNSTILE_SECRET_KEY chưa đặt: bỏ qua xác minh chống bot');
   }
 
   const sentAt = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
