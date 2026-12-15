@@ -172,32 +172,72 @@ npm run deploy:preview
 
 ---
 
-## 4. Gắn domain riêng
+## 4. Gắn domain riêng — bytelab.vn
 
 Gắn domain **sau** khi đã có deployment chạy được, để tránh DNS trỏ vào chỗ chưa có gì.
 
-### 4.1. Nếu domain nằm trên Cloudflare (khuyến nghị)
+### 4.1. Tình trạng domain hiện tại
 
-1. **Workers & Pages** → project `bytelab` → **Custom domains** → **Set up a domain**.
-2. Nhập `bytelab.vn` và `www.bytelab.vn`.
-3. Cloudflare tự tạo bản ghi DNS và cấp chứng chỉ TLS (Let's Encrypt). Chờ 1–5 phút.
-4. Chọn domain chính (thường chọn bản không có `www`) — bản còn lại sẽ redirect 301 về nó.
+Kiểm tra ngày 15/12/2026:
 
-### 4.2. Nếu domain ở nhà cung cấp khác
+| Hạng mục | Trạng thái |
+| --- | --- |
+| Đăng ký | ✓ Đã đăng ký |
+| Nameserver | `ns1.zonedns.vn`, `ns2`, `ns3`, `ns4` (DNS mặc định VNNIC) |
+| Bản ghi A (apex) | ✗ **Chưa có** |
+| Bản ghi A (`www`) | ✗ **Chưa có** |
 
-Thêm bản ghi tại nhà cung cấp DNS:
+Nghĩa là domain đã sống nhưng **chưa trỏ đi đâu**. Phải thêm bản ghi DNS thì mới truy cập được.
 
-| Loại | Tên | Giá trị |
-| --- | --- | --- |
-| CNAME | `www` | `bytelab.pages.dev` |
-| A / ALIAS | `@` | Dùng **CNAME flattening** nếu nhà cung cấp hỗ trợ; nếu không, chuyển NS sang Cloudflare |
+### 4.2. Cloudflare + nameserver VNNIC (trường hợp của bạn)
 
-Chờ DNS propagate (5 phút → 48 giờ) rồi thêm domain trong dashboard như mục 4.1.
+`.vn` không cho trỏ nameserver sang Cloudflare miễn phí như `.com` — nhưng **không cần**. Có
+hai cách, chọn một:
 
-### 4.3. Sau khi gắn domain — bắt buộc làm lại
+**Cách A — Giữ nameserver VNNIC, thêm bản ghi trỏ thẳng (nhanh nhất)**
 
-1. Đặt `PUBLIC_SITE_URL=https://bytelab.vn` trong Environment Variables.
-2. **Retry deployment** (Deployments → ⋯ → Retry) để build lại với biến mới.
+Vào trang quản lý DNS của nhà đăng ký (nơi bạn mua `bytelab.vn`, thường là Zonedns/VNNIC):
+
+| Loại | Tên | Giá trị | TTL |
+| --- | --- | --- | --- |
+| CNAME | `www` | `bytelab.pages.dev` | 3600 |
+
+Với apex (`bytelab.vn`), CNAME thường bị chặn. Dùng **Cloudflare Pages** thì cách chuẩn là
+chuyển nameserver sang Cloudflare, hoặc dùng bản ghi `A` trỏ tới IP Pages (không khuyến nghị —
+IP có thể đổi).
+
+**Cách B — Chuyển nameserver sang Cloudflare (khuyến nghị, làm một lần)**
+
+1. Trong Cloudflare: **Add a site** → nhập `bytelab.vn` → chọn gói **Free**.
+2. Cloudflare cấp 2 nameserver, ví dụ `ada.ns.cloudflare.com`, `bob.ns.cloudflare.com`.
+3. Vào nhà đăng ký `.vn`, thay 4 nameserver `ns*.zonedns.vn` bằng 2 nameserver Cloudflare.
+4. Chờ VNNIC cập nhật (thường 1–24 giờ, có thể tới 48 giờ).
+5. Khi Cloudflare báo **Active**, vào **Workers & Pages** → project `bytelab` →
+   **Custom domains** → **Set up a domain** → nhập `bytelab.vn` và `www.bytelab.vn`.
+6. Cloudflare tự tạo bản ghi, cấp TLS và bật CDN. Chờ 1–5 phút.
+
+Với Cách B, bạn có thêm lợi ích: CDN, cache, analytics miễn phí, và có thể bật
+**Always Use HTTPS** + **Automatic HTTPS Rewrites**.
+
+### 4.3. Kiểm tra DNS đã đúng chưa
+
+```sh
+# Phải thấy bản ghi A hoặc CNAME trỏ về Cloudflare / pages.dev
+curl -s -H 'accept: application/dns-json' \
+  'https://cloudflare-dns.com/dns-query?name=bytelab.vn&type=A'
+
+curl -s -H 'accept: application/dns-json' \
+  'https://cloudflare-dns.com/dns-query?name=www.bytelab.vn&type=CNAME'
+```
+
+`"Status":0` kèm mục `Answer` = đã có bản ghi. `"Status":3` = domain chưa tồn tại.
+`"Status":0` mà chỉ có `Authority` = domain có nhưng **chưa có bản ghi** — đúng tình trạng hiện tại.
+
+### 4.4. Sau khi domain hoạt động — bắt buộc làm lại
+
+1. `PUBLIC_SITE_URL` phải là `https://bytelab.vn` (đã là mặc định trong code, nhưng kiểm tra
+   lại biến trên dashboard).
+2. **Retry deployment** (Deployments → ⋯ → Retry) để build lại.
 3. Kiểm tra:
 
 ```sh

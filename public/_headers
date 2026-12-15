@@ -1,0 +1,42 @@
+# Cloudflare Pages — headers cho site tĩnh ByteLab
+# Đặt tại public/_headers → Cloudflare Pages tự áp dụng, không cần server.
+#
+# Lưu ý: KHÔNG thêm Content-Security-Policy ở đây. Shiki render code block
+# bằng inline style, CSP sẽ chặn và làm mất màu code. Nếu cần CSP, phải
+# dùng CSP nonce/hash (xem docs.astro.build/en/reference/configuration-reference/#securitycsp).
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+
+# Asset có hash trong tên → cache vĩnh viễn
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Font là phần nặng nhất của trang đầu → cache dài
+/brand/*
+  Cache-Control: public, max-age=604800
+
+/favicon*
+  Cache-Control: public, max-age=604800
+
+# File tải về: đổi tên khi cập nhật nội dung, nên cache được
+/downloads/*
+  Content-Disposition: attachment
+  Cache-Control: public, max-age=86400
+
+# HTML: luôn revalidate để bài mới hiện ngay
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Feed và sitemap
+/rss.xml
+  Cache-Control: public, max-age=3600
+
+/sitemap*.xml
+  Cache-Control: public, max-age=3600
