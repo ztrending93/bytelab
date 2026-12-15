@@ -1,0 +1,214 @@
+---
+title: 'Tạo website với chi phí 0đ, không thể đơn giản hơn: Astro, GitHub và Cloudflare Pages'
+description: 'Cách ByteLab dựng bytelab.vn: viết bằng Astro, lưu code trên GitHub, chạy trên Cloudflare Pages. Không thuê hosting, không trả phí băng thông. Kèm bộ khung tải về và bảng giá tên miền nếu muốn domain riêng.'
+quickAnswer: 'Viết site bằng Astro, đẩy code lên GitHub, kết nối repo với Cloudflare Pages. Cả ba đều miễn phí: gói Free của Pages cho 500 lần build mỗi tháng và không tính tiền lượt truy cập file tĩnh. Site chạy trên địa chỉ dạng ten-ban.pages.dev. Khoản duy nhất có thể tốn tiền là tên miền riêng, không bắt buộc.'
+category: 'Automation'
+publishedDate: 2026-12-15
+updatedDate: 2026-12-15
+featured: false
+difficulty: 'Cơ bản'
+tags: ['website', 'astro', 'cloudflare-pages', 'github', 'mien-phi']
+downloadUrl: '/downloads/website-0d-starter.zip'
+downloadLabel: 'website-0d-starter.zip'
+fileType: 'zip'
+faqs:
+  - question: 'Có thật là 0đ không, hay dùng thử rồi tính tiền?'
+    answer: 'Là 0đ thật, không có thời hạn dùng thử. Astro là mã nguồn mở, GitHub Free cho tạo repo không giới hạn, Cloudflare Pages gói Free không thu tiền lượt truy cập file tĩnh. Bạn chỉ trả tiền nếu tự chọn mua tên miền riêng hoặc vượt giới hạn gói Free (500 lần build mỗi tháng, 20.000 file mỗi site).'
+  - question: 'Không biết lập trình có làm được không?'
+    answer: 'Được, nếu bạn chịu gõ vài lệnh theo hướng dẫn. Phần nội dung viết bằng Markdown, gần giống gõ văn bản thường. Phần cần học một chút là Git để đẩy code lên GitHub. Nếu chỉ cần một trang giới thiệu, bạn sửa đúng hai file trong bộ khung là xong.'
+  - question: 'Site 0đ có chạy chậm hay bị gắn quảng cáo không?'
+    answer: 'Không. Cloudflare Pages không chèn quảng cáo hay logo vào site của bạn. File được phát qua mạng CDN của Cloudflare, nên người đọc ở Việt Nam vẫn tải nhanh. Site tĩnh của Astro mặc định không kèm JavaScript nên trang nhẹ.'
+  - question: 'Muốn có form liên hệ thì sao, site tĩnh đâu có server?'
+    answer: 'Dùng Pages Functions: đặt một file TypeScript trong thư mục functions/ là Cloudflare tự chạy nó như một API nhỏ. Gói Free cho 100.000 request mỗi ngày, dùng chung với Workers. Form "Mời cà phê setup" của ByteLab gửi tin nhắn Telegram theo đúng cách này, kèm Cloudflare Turnstile chống bot, cũng miễn phí.'
+  - question: 'Khi nào không nên dùng cách này?'
+    answer: 'Khi bạn cần nhiều người không biết Git cùng sửa nội dung qua giao diện kéo thả, cần giỏ hàng và thanh toán phức tạp, hoặc cần plugin có sẵn của WordPress. Những trường hợp đó nên chọn nền tảng có trang quản trị. Với blog, trang giới thiệu, landing page hay tài liệu, site tĩnh là đủ.'
+---
+
+## Website 0đ gồm những gì
+
+bytelab.vn không thuê hosting, không có máy chủ riêng và không có database. Toàn bộ site là các file HTML, CSS dựng sẵn, nằm trên CDN của Cloudflare. Cách dựng gồm ba mảnh:
+
+| Thành phần | Làm gì | Chi phí |
+| --- | --- | --- |
+| [Astro](https://astro.build) | Biến file Markdown và giao diện thành HTML tĩnh | 0đ, mã nguồn mở |
+| [GitHub](https://github.com/pricing) | Lưu code, mỗi lần sửa là một lần `git push` | 0đ, gói Free cho repo công khai lẫn riêng tư không giới hạn |
+| [Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/) | Tự build mỗi khi có push, phát site qua CDN, cấp HTTPS | 0đ, gói Free |
+
+Luồng làm việc chỉ có một vòng: sửa file trên máy, `git push`, chờ khoảng một phút là bản mới lên mạng. Không cần FTP, không cần đăng nhập trang quản trị nào.
+
+## Khoản nào miễn phí, khoản nào có thể tốn tiền
+
+**Miễn phí, không thời hạn:**
+
+- Hosting và băng thông. Trang [Pages Functions pricing](https://developers.cloudflare.com/pages/functions/pricing/) ghi rõ: request tới file tĩnh là miễn phí và không giới hạn, ở cả gói Free lẫn trả phí.
+- HTTPS. Cloudflare tự cấp chứng chỉ cho cả địa chỉ `*.pages.dev` lẫn tên miền riêng.
+- Địa chỉ `ten-project.pages.dev`. Dùng được ngay, không cần mua gì.
+
+**Có thể tốn tiền:**
+
+- **Tên miền riêng.** Đây là khoản duy nhất. Nếu không mua, site vẫn chạy trên `*.pages.dev`.
+- **Vượt giới hạn gói Free.** Với blog hay trang giới thiệu thì gần như không chạm tới (xem bảng giới hạn ở cuối bài).
+
+### Giá tên miền .vn
+
+Theo [Thông tư 10/2025/TT-BTC](https://luatvietan.vn/quy-dinh-ve-phi-le-phi-su-dung-ten-mien-theo-thong-tu-10-2025-tt-btc.html), phần lệ phí và phí nộp cho Nhà nước là:
+
+| Loại tên miền | Lệ phí đăng ký (một lần) | Phí duy trì mỗi năm |
+| --- | --- | --- |
+| `tenban.vn` (từ 3 ký tự) | 100.000đ | 350.000đ |
+| `tenban.com.vn`, `.net.vn`, `.biz.vn` | 100.000đ | 250.000đ |
+| `tenban.id.vn` | 10.000đ | 50.000đ |
+| `tenban.name.vn` | 10.000đ | 20.000đ |
+
+Nhà đăng ký (nơi bạn mua) thường cộng thêm phí dịch vụ, nên giá thực trả sẽ cao hơn bảng trên. Hãy so giá năm đầu **và** giá gia hạn trước khi mua.
+
+**Tên miền .vn miễn phí 3 năm.** Theo [Thông tư 149/2026/TT-BTC](https://doanhnhan.baophapluat.vn/ten-mien-vn-mien-phi-3-nam-mo-rong-co-hoi-hien-dien-so-cho-doanh-nghiep.html), từ 1/1/2027 đến 31/12/2030, công dân từ 18 đến 23 tuổi được miễn phí tên miền `id.vn`, còn doanh nghiệp, hộ kinh doanh, hợp tác xã chưa có tên miền .vn được miễn phí `biz.vn`. Mức miễn kéo dài 3 năm kể từ ngày cấp, mỗi đối tượng một tên miền. Nếu bạn thuộc diện này, website có tên miền riêng vẫn là 0đ trong 3 năm đầu.
+
+**Tên miền quốc tế (.com, .net...).** [Cloudflare Registrar](https://www.cloudflare.com/application-services/products/registrar/buy-com-domains) bán đúng giá nhà quản lý tên miền thu, không cộng lãi. Giá cụ thể xem khi tìm tên miền trong dashboard Cloudflare.
+
+## Chuẩn bị
+
+1. **Node.js 22** (bản 22.23.4 trở lên, vì Astro 7 yêu cầu). Tải ở [nodejs.org](https://nodejs.org).
+2. **Git** và một tài khoản **GitHub**.
+3. Một tài khoản **Cloudflare** (đăng ký miễn phí tại [dash.cloudflare.com](https://dash.cloudflare.com)).
+
+Kiểm tra máy đã đủ chưa:
+
+```bash title="Terminal"
+node -v   # phải ra v22.23.4 hoặc cao hơn
+git --version
+```
+
+## Bước 1 — Tải bộ khung và chạy trên máy
+
+Bộ khung đi kèm bài (`website-0d-starter.zip`, nút tải ở đầu bài) là một site Astro tối giản, dựng theo đúng cách của ByteLab nhưng bỏ hết phần không cần cho người mới. Nó gồm trang chủ tự liệt kê bài viết, một bài mẫu bằng Markdown, favicon, `robots.txt`, file `_headers` cho Cloudflare và thẻ canonical, Open Graph sẵn cho SEO.
+
+```bash title="Terminal"
+unzip website-0d-starter.zip
+cd website-0d-starter
+npm install
+npm run dev
+```
+
+Mở `http://localhost:4321` là thấy site. Sửa file nào, trình duyệt tự tải lại.
+
+Chúng tôi đã giải nén file zip vào thư mục trống, chạy `npm ci` và `npm run build` trên Node 22.23.5: cài mất khoảng 3–13 giây tùy cache, build ra 2 trang trong chưa tới 0,5 giây.
+
+## Bước 2 — Sửa nội dung
+
+Chỉ cần biết ba chỗ:
+
+| Muốn đổi | Sửa file |
+| --- | --- |
+| Tên site, menu, màu chủ đạo | `src/layouts/Base.astro` |
+| Nội dung trang chủ | `src/pages/index.astro` |
+| Thêm bài viết | Sao chép `src/pages/bai-viet/bai-dau-tien.md` |
+
+Một bài viết là một file Markdown. Tên file chính là đường dẫn: `src/pages/bai-viet/gioi-thieu.md` sẽ thành `/bai-viet/gioi-thieu/`.
+
+```md title="src/pages/bai-viet/gioi-thieu.md"
+---
+layout: ../../layouts/Base.astro
+title: 'Giới thiệu về tôi'
+description: 'Cách ByteLab dựng bytelab.vn: viết bằng Astro, lưu code trên GitHub, chạy trên Cloudflare Pages. Không thuê hosting, không trả phí băng thông. Kèm bộ khung tải về và bảng giá tên miền nếu muốn domain riêng.'
+date: '2026-12-20'
+---
+
+# Giới thiệu về tôi
+
+Viết nội dung ở đây. **Chữ đậm**, [liên kết](https://bytelab.vn), danh sách...
+```
+
+Ảnh và file tải về đặt trong thư mục `public/`. File `public/anh.jpg` sẽ có địa chỉ `/anh.jpg`.
+
+## Bước 3 — Đẩy code lên GitHub
+
+Tạo một repo trống trên GitHub (không tick thêm README hay .gitignore vì bộ khung đã có sẵn), rồi chạy trong thư mục site:
+
+```bash title="Terminal"
+git init
+git add .
+git commit -m "Website đầu tiên"
+git branch -M main
+git remote add origin https://github.com/TEN_GITHUB/TEN_REPO.git
+git push -u origin main
+```
+
+Thay `TEN_GITHUB` và `TEN_REPO` bằng của bạn. File `.gitignore` trong bộ khung đã loại `node_modules/` và `dist/`, nên repo chỉ có vài chục KB.
+
+## Bước 4 — Kết nối Cloudflare Pages
+
+1. Vào [dash.cloudflare.com](https://dash.cloudflare.com), chọn **Workers & Pages**, bấm **Create**.
+2. Chọn tab **Pages**, bấm **Connect to Git**, cấp quyền cho Cloudflare đọc repo vừa tạo.
+3. Điền build settings:
+
+| Trường | Giá trị |
+| --- | --- |
+| Framework preset | Astro |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+
+4. Bấm **Save and Deploy**.
+
+Cloudflare sẽ clone repo, chạy `npm install` và `npm run build`, rồi đưa thư mục `dist/` lên CDN. Xong bạn có địa chỉ `https://ten-project.pages.dev`.
+
+Về phiên bản Node: [build image của Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/build-image/) đọc file `.nvmrc` ở thư mục gốc. Bộ khung đã có file này với giá trị `22`, nên bạn không cần đặt biến `NODE_VERSION`.
+
+Cloudflare hiện gợi ý dùng Workers cho dự án mới. Với site tĩnh, Pages vẫn chạy đầy đủ và các bước đơn giản hơn, nên bytelab.vn vẫn dùng Pages.
+
+## Bước 5 — Gắn tên miền riêng (tùy chọn)
+
+Bỏ qua bước này nếu bạn dùng `*.pages.dev`. Nếu đã có tên miền:
+
+1. Trong project Pages, mở **Custom domains**, bấm **Set up a domain**, nhập tên miền.
+2. Làm theo bản ghi DNS mà Cloudflare hiển thị. Nếu tên miền đã chuyển nameserver sang Cloudflare, nó tự tạo bản ghi và cấp HTTPS trong vài phút.
+3. Vào **Settings → Variables and Secrets**, thêm biến `PUBLIC_SITE_URL` bằng địa chỉ thật, ví dụ `https://tenban.id.vn` (không có dấu `/` cuối), rồi deploy lại. Biến này quyết định thẻ canonical, để Google không coi bản `pages.dev` và bản tên miền là hai site khác nhau.
+
+Với tên miền .vn, việc chuyển nameserver phải làm ở nhà đăng ký và thường mất từ 1 đến 24 giờ để có hiệu lực.
+
+## Từ giờ: viết bài là git push
+
+```bash title="Terminal"
+git add .
+git commit -m "Thêm bài giới thiệu"
+git push
+```
+
+Mỗi lần push lên `main`, Cloudflare tự build và cập nhật site. Push lên nhánh khác thì Cloudflare tạo một địa chỉ xem trước riêng, để bạn kiểm tra trước khi đưa lên bản chính. ByteLab dùng đúng cách này: mỗi bài mới nằm trên một nhánh, xem bản preview, rồi mới gộp vào `main`.
+
+## Thêm form liên hệ mà vẫn 0đ
+
+Site tĩnh không có server, nhưng Cloudflare Pages cho chạy code nhỏ qua [Pages Functions](https://developers.cloudflare.com/pages/functions/pricing/): đặt file `functions/api/lien-he.ts` là có ngay đường dẫn `/api/lien-he`. Request tới Functions tính vào hạn mức 100.000 request mỗi ngày của gói Workers Free, đặt lại lúc 0 giờ UTC (7 giờ sáng giờ Việt Nam).
+
+Form ở trang [Mời cà phê setup](/services) của ByteLab chạy theo cách này:
+
+1. Người đọc điền form, trình duyệt gửi tới `/api/lien-he`.
+2. Function kiểm tra mã chống bot của [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/plans) (gói Free cho 20 widget, không giới hạn lượt xác minh).
+3. Function gửi nội dung vào Telegram của chủ site qua Bot API.
+
+Token Telegram lưu ở mục **Variables and Secrets** dạng Secret, không nằm trong code. Không có n8n, không có máy chủ nào phải bật 24/7.
+
+## Giới hạn của gói Free
+
+Số liệu lấy từ trang [Pages limits](https://developers.cloudflare.com/pages/platform/limits/) của Cloudflare, kiểm tra ngày 15/12/2026:
+
+| Hạng mục | Gói Free |
+| --- | --- |
+| Số lần build | 500 lần mỗi tháng, 1 build mỗi lúc |
+| Thời gian một lần build | Tối đa 20 phút |
+| Số file mỗi site | 20.000 file |
+| Dung lượng một file | 25 MiB |
+| Tên miền riêng mỗi project | 100 |
+| Số project mỗi tài khoản | 100 |
+| Request tới file tĩnh | Miễn phí, không giới hạn |
+| Request tới Pages Functions | 100.000 mỗi ngày (dùng chung với Workers) |
+
+500 lần build nghĩa là bạn push được khoảng 16 lần mỗi ngày. Giới hạn dễ chạm nhất là 25 MiB mỗi file: video và file cài đặt lớn nên để trên YouTube hoặc Google Drive rồi gắn link, đừng bỏ vào `public/`.
+
+## Khi nào cách này không hợp
+
+- Nhiều người cùng viết nhưng không ai dùng Git. Khi đó cần thêm một CMS có giao diện soạn thảo, hoặc chọn nền tảng khác.
+- Cửa hàng có giỏ hàng, thanh toán, tài khoản thành viên. Làm được trên Cloudflare nhưng không còn "đơn giản" nữa.
+- Bạn cần đúng một plugin WordPress nào đó và không muốn tìm cách thay thế.
+
+Còn lại, blog cá nhân, trang giới thiệu doanh nghiệp, landing page, tài liệu sản phẩm, portfolio đều chạy tốt với Astro, GitHub và Cloudflare Pages. bytelab.vn là một ví dụ đang chạy.
