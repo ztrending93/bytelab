@@ -7,7 +7,7 @@ import { site } from '../site.config';
  *
  * Form gửi yêu cầu:
  * - Nếu đặt PUBLIC_WEBHOOK_URL (Webhook n8n → Telegram của chủ site) lúc build,
- *   dữ liệu được POST thẳng dạng JSON tới URL đó.
+ *   dữ liệu được POST thẳng (application/x-www-form-urlencoded) tới URL đó.
  * - Nếu chưa đặt, hoặc webhook lỗi, form chuyển sang fallback: hiện nội dung
  *   đã soạn sẵn để sao chép, kèm nút mở email tới site.email.
  * URL webhook là public (nằm trong HTML), nên không gắn token bí mật vào nó.
@@ -626,8 +626,9 @@ const jsonLd = JSON.stringify({
         const timer = setTimeout(() => controller.abort(), 10000);
         const res = await fetch(webhook, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+          // Gửi dạng form-urlencoded (request "simple", không cần CORS preflight);
+          // n8n tự parse thành $json.body.<field>.
+          body: new URLSearchParams({
             ...data,
             summary,
             source: 'bytelab.vn/services',
