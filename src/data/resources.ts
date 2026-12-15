@@ -19,6 +19,17 @@ export interface Resource {
  */
 export const resources: Resource[] = [
   {
+    slug: 'tong-hop-hoa-don-xml',
+    title: 'tong-hop-hoa-don-xml.py',
+    description:
+      'Script Python tổng hợp hóa đơn điện tử XML (cả file ZIP) ra 3 file CSV cho Excel: bảng hóa đơn, chi tiết dòng hàng và cảnh báo trùng, lệch tiền, file lỗi. Chỉ dùng thư viện chuẩn, có lệnh tạo dữ liệu mẫu.',
+    url: '/downloads/tong-hop-hoa-don-xml.py',
+    category: 'Python',
+    guideSlug: 'python-tong-hop-hoa-don-dien-tu-xml',
+    guideTitle: 'Cách dùng Python tổng hợp hàng loạt hóa đơn điện tử XML ra Excel',
+    updated: '2026-12-15',
+  },
+  {
     slug: 'n8n-bao-cao-ai',
     title: 'n8n-workflow-bao-cao-ai.json',
     description:
