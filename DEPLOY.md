@@ -26,46 +26,55 @@ Build sạch hiện tại: **21 trang, ~1.6 MB, 0 lỗi, 0 liên kết hỏng.**
 
 ### Việc bắt buộc trước khi deploy
 
-**Chọn domain và đặt `PUBLIC_SITE_URL`.** Đây là biến duy nhất quyết định URL trong
-canonical, sitemap, RSS, OG image và `robots.txt`. Nếu bỏ trống, site sẽ dùng domain tạm
-`https://bytelab.pages.dev` — domain tạm của Cloudflare, không dùng làm canonical.
+**Đặt `PUBLIC_SITE_URL`.** Đây là biến duy nhất quyết định URL trong canonical, sitemap, RSS,
+OG image và `robots.txt`.
+
+Mặc định trong code đã là `https://bytelab.vn`, nên build local không cần đặt gì. Chỉ cần đặt
+biến khi build cho **preview** (`*.pages.dev`), hoặc khi bạn đổi domain.
 
 ```sh
-# Tạm thời cho một lần build
-PUBLIC_SITE_URL=https://bytelab.vn npm run build      # bash / macOS / Linux
-$env:PUBLIC_SITE_URL='https://bytelab.vn'; npm run build   # PowerShell
+# Build với domain khác (ví dụ preview)
+PUBLIC_SITE_URL=https://preview.bytelab.pages.dev npm run build   # bash / macOS / Linux
+$env:PUBLIC_SITE_URL='https://preview.bytelab.pages.dev'; npm run build   # PowerShell
 ```
 
 Trên CI (Cloudflare dashboard) thì đặt ở **Variables & Secrets** — xem mục 2.
 
 ---
 
-## 1. Chuẩn bị git repo (khuyến nghị mạnh)
+## 1. Chuẩn bị git repo
 
 Deploy qua Git giúp mỗi lần `git push` tự động build + deploy, và có preview URL cho mọi
 nhánh. Đây là cách nên dùng cho site có nhiều bài viết.
 
-### 1.1. Khởi tạo và commit đầu
+### 1.1. Repo đã được khởi tạo sẵn
+
+Repo local đã có commit đầu trên nhánh `main`. Kiểm tra:
 
 ```sh
-git init
-git add .
-git commit -m "Initial commit: ByteLab site"
+git log --oneline -1
+git status --short      # phải trống
 ```
 
-`.gitignore` đã có sẵn và loại đúng các thư mục không cần đưa lên: `dist/`, `node_modules/`,
-`.astro/`, `.env*`. Kiểm tra lại trước khi commit:
+`.gitignore` loại đúng các thư mục không cần đưa lên: `dist/`, `node_modules/`, `.astro/`,
+`.wrangler/`, `.env*`, `.preview/`.
 
-```sh
-git status --short     # không được thấy dist/ hay node_modules/
-```
+> Thư mục `brand/` (**6.8 MB** file PNG nguồn) **được** commit — đây là nguồn để sinh lại
+> logo/favicon. Không đưa vào sẽ mất khả năng tái tạo asset.
 
 ### 1.2. Đẩy lên GitHub
 
-Tạo repo rỗng trên GitHub (không thêm README), rồi:
+Repo: **public**, tên `bytelab`.
 
 ```sh
-git branch -M main
+gh auth login                     # đăng nhập một lần
+gh repo create bytelab --public --source=. --remote=origin --push
+```
+
+Nếu không dùng `gh`:
+
+```sh
+# Tạo repo rỗng trên github.com (KHÔNG thêm README/gitignore)
 git remote add origin https://github.com/<username>/bytelab.git
 git push -u origin main
 ```
@@ -101,8 +110,9 @@ Trong **Settings → Variables and Secrets**, thêm:
 | `PUBLIC_SITE_URL` | `https://bytelab.vn` | Domain thật. Không có dấu `/` cuối. |
 | `NODE_VERSION` | `22` | Astro 7 cần Node ≥ 22.23.4. |
 
-Đặt cho **cả Production và Preview** (Preview dùng domain `*.pages.dev`, có thể đặt biến riêng
-trỏ về preview URL nếu muốn).
+Đặt cho **cả Production và Preview**. Với preview, Cloudflare tự dùng domain
+`*.pages.dev` — nếu muốn canonical của preview trỏ đúng, tạo biến `PUBLIC_SITE_URL` riêng
+trong phạm vi **Preview** với giá trị preview URL.
 
 ### 2.4. Deploy lần đầu
 
