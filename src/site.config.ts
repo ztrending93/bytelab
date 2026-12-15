@@ -90,5 +90,6 @@ export function getCategory(key: CategoryKey, exact = false): CategoryMeta {
 export const nav = [
   { href: '/guides', label: 'Hướng dẫn' },
   { href: '/resources', label: 'Tài nguyên' },
+  { href: '/services', label: 'Mời Cafe Setup' },
   { href: '/about', label: 'Giới thiệu' },
 ];
