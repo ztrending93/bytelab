@@ -16,6 +16,11 @@ export const site = {
   lang: 'vi',
   email: 'hello@bytelab.vn',
   foundingYear: 2025,
+  /**
+   * Bật khi đã có mã AdSense thật. Khi `false`, mọi <AdSlot> không render gì
+   * để trang không hiện khung "Quảng cáo" trống.
+   */
+  adsEnabled: false,
   social: [
     { label: 'GitHub', href: 'https://github.com/bytelab', icon: 'github' },
     { label: 'YouTube', href: 'https://youtube.com/@bytelab', icon: 'youtube' },

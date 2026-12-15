@@ -5,8 +5,13 @@
  * hiển thị trước khi AdSense nạp.
  *
  * Khi có mã AdSense thật: thêm script loader + `<ins class="adsbygoogle">`
- * vào slot này, giữ nguyên wrapper và min-height bên dưới.
+ * vào slot này, giữ nguyên wrapper và min-height bên dưới, rồi đặt
+ * `site.adsEnabled = true` trong src/site.config.ts.
+ *
+ * Khi `site.adsEnabled` là false, component không render gì (tránh khung trống).
  */
+import { site } from '../site.config';
+
 export interface Props {
   /** Vị trí logic, dùng cho data-attr và ghi chú */
   position: 'article-top' | 'article-mid' | 'article-bottom' | 'sidebar' | 'landing';
@@ -25,6 +30,7 @@ const formats = {
 }[format];
 ---
 
+{site.adsEnabled && (
 <aside
   class:list={['not-prose mx-auto my-10 w-full', className]}
   aria-label="Quảng cáo"
@@ -32,7 +38,7 @@ const formats = {
 >
   <div
     class:list={[
-      'flex w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white/60 text-slate-gray',
+      'mx-auto flex w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white/60 text-slate-gray',
       formats.minH,
       formats.maxW,
     ]}
@@ -42,3 +48,4 @@ const formats = {
     <span class="text-[11px] text-slate-400">{formats.label}</span>
   </div>
 </aside>
+)}
